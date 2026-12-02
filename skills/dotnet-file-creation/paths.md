@@ -142,12 +142,15 @@ object-type checks. Merely rejecting a symlink once, or setting a no-follow flag
 for only the final leaf, is not a complete hostile-tree traversal protocol. This
 skill does not supply that stronger recipe.
 
-`FileMode.CreateNew` rejects an existing leaf (including a symlink or special
-file), though it still traverses ancestor links. Non-exclusive opens (`Open`,
-`OpenOrCreate`, `Create`, `Truncate`) can follow a final symlink, mutate an
-existing target before validation ([permissions.md](permissions.md)), or block
-indefinitely on a Unix FIFO (named-pipe special file) because .NET opens do not
-pass `O_NONBLOCK`. Native Unix code that opens an existing path with
-`O_NONBLOCK`, checks `fstat` (`S_ISREG`), and clears `O_NONBLOCK` via `fcntl`
-avoids the FIFO hang, but still does not make device nodes, untrusted ancestors,
-or later path operations safe.
+On Unix, `FileMode.CreateNew` (`O_CREAT | O_EXCL`) rejects an existing leaf
+(including a dangling symlink or special file), though it still traverses
+ancestor links; on Windows, `.NET` `CreateFile` does not set
+`FILE_FLAG_OPEN_REPARSE_POINT`, so `FileMode.CreateNew` rejects an existing
+resolved target but can still follow a dangling leaf symlink and create its
+target. Non-exclusive opens (`Open`, `OpenOrCreate`, `Create`, `Truncate`) can
+follow a final symlink on all platforms, mutate an existing target before
+validation ([permissions.md](permissions.md)), or block indefinitely on a Unix
+FIFO (named-pipe special file) because .NET opens do not pass `O_NONBLOCK`.
+Native Unix code that opens an existing path with `O_NONBLOCK`, checks `fstat`
+(`S_ISREG`), and clears `O_NONBLOCK` via `fcntl` avoids the FIFO hang, but still
+does not make device nodes, untrusted ancestors, or later path operations safe.

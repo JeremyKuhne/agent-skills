@@ -40,11 +40,16 @@ into the topic pages:
   substitutes `"/"` as the home base when neither `HOME` nor a `passwd` entry is
   available, and reads `HOME` and `XDG_*` even in privileged processes.
 - [Unix `FileSystem`](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs)
-  copies source mode bits via `fchmod` in `CopyFile` and checks destination
-  absence with `lstat` before `rename` in `MoveFile(..., overwrite: false)`.
+  checks destination absence with `lstat` before `rename` in
+  `MoveFile(..., overwrite: false)`, while
+  [native `pal_io.c`](https://github.com/dotnet/runtime/blob/v10.0.15/src/native/libs/System.Native/pal_io.c)
+  applies source mode bits via `fchmod` on non-Apple Unix and copies metadata
+  via `fcopyfile(..., COPYFILE_ALL)` when macOS `clonefile(..., CLONE_ACL)`
+  falls back.
 - [FileStream argument validation](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/IO/Strategies/FileStreamHelpers.cs)
-  permits `preallocationSize > 0` only for `Create` and `CreateNew`, and deletes
-  the target path if preallocation fails.
+  permits `preallocationSize > 0` only for `Create` and `CreateNew`, and the
+  Unix/Windows `SafeFileHandle` implementations unlink or delete the target path
+  when preallocation fails with space or size errors.
 
 The focused Pester suite ran on Ubuntu WSL2, ext4, PowerShell 7.6.10 and .NET
 10.0.15: **36 passed, 0 failed, 2 Windows-only cases skipped**. This includes the

@@ -126,7 +126,7 @@ permissions or behave identically across platforms:
 
 | Operation | Inspected / documented behavior |
 | --- | --- |
-| `File.Copy` | On Unix, .NET applies the source's ordinary mode bits via `fchmod` (bypassing `umask`), and on macOS attempts `clonefile` with `CLONE_ACL` before copy fallback. Overwriting an existing destination symlink overwrites its target on both Windows (`CopyFileW`) and non-clone Unix (`FileMode.Create`). |
+| `File.Copy` | Non-Apple Unix applies the source's ordinary mode bits via `fchmod` (bypassing `umask`); macOS attempts `clonefile(..., CLONE_ACL)` and falls back to `fcopyfile(..., COPYFILE_ALL)` (copying ACLs and extended attributes). Overwriting an existing destination symlink overwrites its target on both Windows (`CopyFileW`) and non-clone Unix (`FileMode.Create`). |
 | `File.Move` (same volume) | Renames the object in place, retaining its existing mode, ACLs, and security descriptor—moving a permissive temp file into a private directory leaves the file permissive. |
 | `File.Move` (cross-volume) | Windows `MoveFileExW` simulates cross-volume moves via copy-and-delete and assigns the destination directory's default security descriptor; Unix falls back to `CopyFile` plus `DeleteFile` on `EXDEV`. |
 | `File.Move(..., overwrite: false)` | Not an atomic no-clobber primitive under concurrent Unix writers: the inspected .NET 10 implementation checks destination absence with `lstat` before calling `rename`. |
