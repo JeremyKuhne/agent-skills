@@ -105,6 +105,7 @@ every preferences file.
 | Persistent application data | `LocalApplicationData` when roaming is not intended | `LocalApplicationData`: `$XDG_DATA_HOME` or `~/.local/share` |
 | Rebuildable caches | An app subdirectory of `LocalApplicationData` | `$XDG_CACHE_HOME` or `~/.cache` |
 | Logs and restart state | An app subdirectory of `LocalApplicationData` | `$XDG_STATE_HOME` or `~/.local/state` |
+| Session-only runtime objects (locks, sockets) | Per-user `LocalApplicationData` subdirectory or scoped OS primitive | `$XDG_RUNTIME_DIR` when set and verified (no default path) |
 
 The XDG cache/state locations are not what `LocalApplicationData` returns; use
 an explicit platform-aware location policy. XDG environment paths must be
@@ -115,13 +116,38 @@ conventions for Caches and Logs, not the Linux XDG mapping.
 
 These are location conventions, not promises of privacy, ownership, roaming,
 backup, or local storage. Redirection and environment overrides can select a
-different volume or a network share. Elevated services must not trust a
-less-privileged caller's environment as their storage policy.
+different volume or a network share. Because Unix .NET reads `HOME` before
+`passwd` and honors `XDG_*` in `GetFolderPath`, privileged processes must not
+treat a less-privileged caller's `HOME`, `XDG_*`, or temp variables as their
+storage policy; use provisioned service directories instead.
 
-`GetFolderPath` with its default option can return an empty string when the
-folder is unavailable or absent. Reject empty and non-fully-qualified results
-before joining anything to them. `SpecialFolderOption.Create` may create the
-directory, but does not validate its ownership, ACL, or prior contents.
+Validate `GetFolderPath` results before joining application paths:
+
+- With default `SpecialFolderOption.None`, an absent or unreadable folder (such
+  as `HOME=/nonexistent` failing `R_OK` on Unix) returns `""`, turning an
+  unguarded `Path.Join` into a relative path under the current directory.
+- On Unix, if neither `HOME` nor a `passwd` entry supplies a home directory, the
+  inspected runtime uses `"/"` as the home base (`UserProfile` returns `"/"`,
+  and XDG defaults become `"/.config"` or `"/.local/share"`, which are fully
+  qualified and which `SpecialFolderOption.Create` will create immediately under
+  container `root`). Rejecting only `"/"` on the derived folder result misses
+  `"/.config"` and `"/.local/share"`. On non-macOS Unix, when the relevant XDG
+  variable (`XDG_CONFIG_HOME` or `XDG_DATA_HOME`) is not a valid non-root
+  absolute path, validate `GetFolderPath(SpecialFolder.UserProfile, SpecialFolderOption.DoNotVerify)`
+  before calling `GetFolderPath(..., SpecialFolderOption.Create)`—while still
+  preserving valid non-root absolute XDG overrides when `HOME` is absent.
+- `SpecialFolderOption.Create` creates missing directories (using default modes
+  on Unix, not `700`), without validating ownership, symlinks, ACLs, or prior
+  contents. Create the application's own subdirectory with explicit restrictive
+  permissions.
+
+`$XDG_RUNTIME_DIR` is for login-session runtime objects (removed on logout,
+often memory-backed), not persisted settings. It has no default fallback, is
+often unset in containers, services, and cron jobs, and can still point to the
+invoking user's directory across `su` or `sudo -E`. Before relying on it, verify
+that it is set, fully qualified, owned by the effective UID, and mode `700`;
+otherwise use a provisioned private runtime directory or stop—never fall back to
+a predictable name in `/tmp`.
 
 ## Complete ordinary preferences example
 
@@ -135,24 +161,24 @@ ordinary path.
 For a preferences object already held by the application:
 
 ```csharp
-Environment.SpecialFolder configuration = Environment.SpecialFolder.ApplicationData;
-Environment.SpecialFolder windowsLocal = Environment.SpecialFolder.LocalApplicationData;
-Environment.SpecialFolder folder = OperatingSystem.IsWindows() ? windowsLocal : configuration;
-string dataRoot = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.Create);
+string dataRoot = OrdinaryPreferences.GetDataRoot();
 byte[] payload = JsonSerializer.SerializeToUtf8Bytes(preferences);
 string settingsPath = OrdinaryPreferences.Save(dataRoot, payload);
 ```
 
-This selects non-roaming app data on Windows, configuration on Linux, and
-Application Support on macOS. The helper rejects an empty or relative root,
-creates the application directory, writes a uniquely named sibling file, closes
-it, and requests replacement. It inherits the Windows ACL and requests `700`
-for a new Unix application directory and `600` for the new file. Before
-publishing on Unix, it verifies that the resulting file mode retains owner read
-and write access; a restrictive `umask` therefore fails the save instead of
-publishing an unreadable file. Existing directories are reused, not certified
-or recursively repaired, and a mode check does not establish effective ACL
-access on every filesystem.
+`GetDataRoot` selects non-roaming app data on Windows, configuration on Linux,
+and Application Support on macOS. On non-macOS Unix, unless `XDG_CONFIG_HOME`
+is already a non-root absolute path, it checks `SpecialFolder.UserProfile` with
+`SpecialFolderOption.DoNotVerify` first so a missing or `"/"` home base fails
+before `SpecialFolderOption.Create` can create `"/.config"`. `Save` then rejects
+an empty, relative, or filesystem-root path, creates the application directory,
+writes a uniquely named sibling file, closes it, and requests replacement. It
+inherits the Windows ACL and requests `700` for a new Unix application directory
+and `600` for the new file. Before publishing on Unix, it verifies that the
+resulting file mode retains owner read and write access; a restrictive `umask`
+therefore fails the save instead of publishing an unreadable file. Existing
+directories are reused, not certified or recursively repaired, and a mode check
+does not establish effective ACL access on every filesystem.
 
 **Accepted risk:** normal account protections are assumed, one writer owns each
 update, and the latest replaceable preference may be lost after an unexpected
@@ -194,7 +220,8 @@ partially written entries to readers that require a complete value. When writes
 and reads overlap, serialize them or stage complete entries. If ordinary
 preferences can also reset to defaults after a partial write, this direct-write
 tradeoff is acceptable there too; the staged example preserves the earlier copy
-during a handled write failure.
+during a handled write failure. When retiring a cache in an untrusted shared
+directory, discard and rebuild it rather than treating copied bytes as trusted.
 
 ## User-selected exports
 
@@ -280,6 +307,16 @@ the hardened example adds a file-data flush but not a durable commit protocol.
 Use `File.Replace` only after deciding its existing-destination, optional-backup,
 and platform-specific metadata behavior fits the application. It is available
 on Unix too, but it is not a portable transaction or durability shortcut.
+
+Do not assume `File.Copy` or `File.Move` adopts the destination directory's
+permissions: Unix `File.Copy` can apply the source's mode or ACLs, while a
+same-volume `File.Move` retains the source file's permissions; see
+[platform-differences.md](platform-differences.md). Also do not treat
+`File.Move(source, destination, overwrite: false)` as an atomic no-clobber
+primitive under concurrent Unix writers: the inspected .NET 10 implementation
+checks destination absence before calling `rename`, which can overwrite an entry
+created in between. Use `FileMode.CreateNew` or a verified coordination
+primitive when atomic no-replace semantics are required.
 
 If readers must remain open during replacement, verify the exact primitive and
 sharing flags on the deployment. Do not turn a failed `Move` into a delete-old,
