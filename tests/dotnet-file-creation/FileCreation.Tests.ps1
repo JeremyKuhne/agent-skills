@@ -194,7 +194,7 @@ public static class FileCreationNativeMethods
             finally { Remove-Item -LiteralPath $root -Recurse -Force }
         }
 
-        It 'fails and removes new files when umask removes owner access on Unix' -Skip:$IsWindows {
+        It 'fails and cleans new and scratch files when umask removes owner access on Unix' -Skip:$IsWindows {
             $root = New-TempRoot
             try {
                 $destination = [TrustedFileWrites]::GetPath($root, 'settings')
@@ -203,6 +203,9 @@ public static class FileCreationNativeMethods
                 try {
                     Get-ThrownException {
                         [TrustedFileWrites]::CreateNew($root, 'new').Dispose()
+                    } | Should -BeOfType ([System.UnauthorizedAccessException])
+                    Get-ThrownException {
+                        [TrustedFileWrites]::CreateScratch($root).Dispose()
                     } | Should -BeOfType ([System.UnauthorizedAccessException])
                     Get-ThrownException {
                         [TrustedFileWrites]::PublishLastWriterWins(

@@ -121,7 +121,17 @@ less-privileged caller's environment as their storage policy.
 `GetFolderPath` with its default option can return an empty string when the
 folder is unavailable or absent. Reject empty and non-fully-qualified results
 before joining anything to them. `SpecialFolderOption.Create` may create the
-directory, but does not validate its ownership, ACL, or prior contents.
+directory, but does not validate its ownership, ACL, or prior contents. On Unix,
+an unavailable home can also lead to an absolute filesystem-root fallback;
+qualification alone does not make that an appropriate application root.
+
+`XDG_RUNTIME_DIR` is a Linux convention for per-user, session-lifetime runtime
+objects, not persisted settings. Its specification expects a private,
+user-owned directory with mode `700`, but an environment value does not prove
+those conditions. Before relying on it, establish qualification, ownership,
+effective access, and suitable lifetime; use a provisioned private runtime
+location or stop if those cannot be established. Privileged processes should
+not treat a less-privileged caller's `HOME`, `XDG_*`, or temp overrides as authority.
 
 ## Complete ordinary preferences example
 
@@ -194,7 +204,8 @@ partially written entries to readers that require a complete value. When writes
 and reads overlap, serialize them or stage complete entries. If ordinary
 preferences can also reset to defaults after a partial write, this direct-write
 tradeoff is acceptable there too; the staged example preserves the earlier copy
-during a handled write failure.
+during a handled write failure. When retiring a cache in an untrusted shared
+directory, discard and rebuild it rather than treating copied bytes as trusted.
 
 ## User-selected exports
 
@@ -280,6 +291,19 @@ the hardened example adds a file-data flush but not a durable commit protocol.
 Use `File.Replace` only after deciding its existing-destination, optional-backup,
 and platform-specific metadata behavior fits the application. It is available
 on Unix too, but it is not a portable transaction or durability shortcut.
+
+Do not assume `File.Copy` tightens the destination to its parent's policy:
+the inspected Unix implementation can apply source mode bits, and the macOS
+clone path can copy source ACLs. A same-filesystem move generally preserves the
+source object's permissions; a cross-filesystem move can become copy and delete.
+Establish the destination's effective policy for the actual operation and
+backend rather than assuming copy and move have identical security semantics.
+
+For an atomic no-overwrite publication, do not assume `File.Move` with
+`overwrite: false` is a no-clobber primitive under concurrent writers. In the
+inspected .NET 10 Unix implementation, a destination-absence check precedes
+`rename`, which can replace a name created in between. Use a publication
+primitive whose atomic no-replace semantics are established for the deployment.
 
 If readers must remain open during replacement, verify the exact primitive and
 sharing flags on the deployment. Do not turn a failed `Move` into a delete-old,

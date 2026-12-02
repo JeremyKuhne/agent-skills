@@ -61,6 +61,23 @@ closing it and reopening its name. Normal disposal requests deletion; see the
 cleanup limits below. For publishing, use sibling staging in the destination
 directory instead of this delete-on-close stream.
 
+## Passing a file to a child process
+
+When a child must reopen a path, choose a parent and permissions appropriate to
+the data and both identities. Exclusively create and finish writing an
+operation-owned file, then close it without `DeleteOnClose` before starting the
+trusted executable. Pass the fully qualified path as one
+`ProcessStartInfo.ArgumentList` element with `UseShellExecute = false`; quoting
+does not secure the child's later lookup. Wait for the last consumer before
+cleanup, and report cleanup failure without hiding an operation failure.
+
+For a cooperating child, a supported pipe or file-handle handoff can avoid a
+path reopen. Check the target runtime and platform: the .NET 11
+`ProcessStartInfo.InheritedHandles` API supports `SafeFileHandle` and
+`SafePipeHandle`, not arbitrary `SafeHandle` types, and has launch and
+concurrency restrictions. The exclusive, delete-on-close scratch stream above
+is not a general path handoff.
+
 ## When to use `Directory.CreateTempSubdirectory`
 
 For a group of temporary files, this API creates a new, uniquely named directory
@@ -87,7 +104,8 @@ hard links elsewhere, same-identity processes, or administrators.
 
 This API reserves a name by creating a zero-byte file, then returns its path:
 
-- Current Unix runtime implementations request `600`; that does not validate
+- Current Unix runtime implementations request `600`; Windows uses creation
+  security including inheritable ACEs from the temp parent. Neither validates
   the selected parent or its effective ACL policy.
 - On Windows, .NET 7 and earlier failed after 65,535 generated names remained in
   the temp directory. .NET 8 removed that Windows-specific limit.
@@ -112,12 +130,16 @@ when the directory has the sticky bit. Randomness reduces collisions and name
 prediction; **exclusive creation**, not randomness, reserves the new entry.
 Neither makes hostile ancestors safe.
 
+The public CVE-2026-96225 advisory illustrates this class of problem in Unix
+named-mutex/shared-memory paths. It is not a general file-creation validator;
+see [references/research.md](references/research.md) for the bounded example.
+
 ## Cleaning up
 
 | Mechanism | Limit |
 | --- | --- |
-| `DeleteOnClose` on Windows | Kernel handle-close semantics normally survive process termination, but this is not a power-loss or secure-erasure guarantee. |
-| `DeleteOnClose` on Unix | .NET implements unlink during managed handle release. Abrupt termination can bypass that code; unlink errors can be ignored by the runtime. |
+| `DeleteOnClose` on Windows | Later opens must allow delete sharing and satisfy other sharing rules. Handle-close semantics are not a power-loss or secure-erasure guarantee. |
+| `DeleteOnClose` on Unix | The runtime attempts to unlink its saved path during managed release, ignoring unlink errors. Abrupt termination can bypass it; a renamed or replaced path can identify another entry. |
 | `finally` cleanup | Runs during normal unwinding, not all process termination, OS crashes, or power loss. |
 | Deleting a name | Does not revoke other handles, remove other hard links, erase backups, or securely erase storage. |
 
@@ -127,6 +149,11 @@ temporary directory, close all handles before attempting recursive deletion and
 retain the chosen protection assumptions throughout. Best-effort cleanup with a
 warning is acceptable for the ordinary recipe; silent success is not an adequate
 response when the user specifically required removal.
+
+If the scratch recipe rejects a newly opened Unix file, disposal makes one
+best-effort unlink; the primary failure does not certify removal. Use a separate
+explicit cleanup lifecycle for a controlled name when removal must be verified
+or an unlink failure reported.
 
 Do not sweep the whole temp root or authorize deletion by a prefix and age
 alone. Only reclaim objects whose ownership, location, and inactive lifetime
@@ -140,10 +167,13 @@ and report uncertain leftovers instead of deleting them speculatively.
 | --- | --- |
 | Windows, non-SYSTEM | `TMP`, then `TEMP`, then `USERPROFILE`, then the Windows directory |
 | Windows, SYSTEM with `GetTempPath2` | `SystemTemp` override or the protected system temp default |
-| Linux | `TMPDIR` when set, otherwise `/tmp/` |
-| macOS | `TMPDIR`, normally set to a per-user location at login; otherwise `/tmp/` |
+| Linux | Nonempty `TMPDIR`, otherwise `/tmp/` |
+| macOS | Nonempty `TMPDIR`, normally set to a per-user location at login; otherwise `/tmp/` |
 
 These APIs select a path; they do not prove existence, writability, or trust.
+On Linux and macOS the inspected runtime reads `TMPDIR`, not `TMP` or `TEMP`;
+the supplied value can be relative. Do not resolve an unsuitable environment
+value against the current directory and call it a trusted root.
 The conventional `/tmp` mode is `1777`, not a guarantee for an arbitrary mount.
 The sticky bit restricts entry deletion/replacement, not reading world-readable
 files or squatting on a name before creation.

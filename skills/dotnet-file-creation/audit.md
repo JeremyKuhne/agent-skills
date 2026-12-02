@@ -45,9 +45,9 @@ Still report an obvious boundary issue found in a file consumer.
 | Defaults and policy | Effective values written back to shared defaults or copied into every user store, lost inheritance/reset behavior, lower-trust providers overriding mandatory policy |
 | Paths | Root replacement, traversal, filename collisions, unauthorized destinations, links/reparse points in attacker-writable trees; normalization is not authorization |
 | Reads | Partial reads treated as complete, unbounded input allocation, malformed/truncated content accepted, defaults that hide a consequential read failure |
-| Creation and overwrite | `Exists`/create races, accidental truncation, stale trailing bytes, existing untrusted entries adopted, complete output required but partial output exposed |
+| Creation and overwrite | `Exists`/create races, links or FIFOs opened before validation, destructive open options, stale trailing bytes, existing untrusted entries adopted, complete output required but partial output exposed |
 | Lifetime and failure | Leaked streams/handles, unawaited writes, cancellation leaving apparently complete output, disk-full/access/sharing failures swallowed, cleanup hiding the original error |
-| Permissions and trust | Creation-time protection appropriate to the data, actual lower-privilege writers, ACL/mode assumptions crossing an authority boundary |
+| Permissions and trust | Creation-time protection and same-handle checks appropriate to the data, inherited ACLs, backend enforcement, copy/move metadata, actual lower-privilege writers |
 | Publication and coordination | Replaced metadata matters, readers hold incompatible handles, lost read-modify-write updates, durability claimed without a supporting protocol |
 | Deletion and cleanup | Scope too broad, user input controls recursion, link races, active files swept by age alone, deletion described as secure erasure |
 | Portability | Casing assumptions, rooted-relative Windows paths, platform guards, different sharing/delete semantics, appropriate cache/state locations |

@@ -115,8 +115,10 @@ or choose synchronization primitives. Unknown is not proof of safety or a defect
   known fully qualified base; Windows rooted paths need not be fully qualified.
 - Use `CreateNew` for create-if-absent, not `Exists` followed by create. An
   intentional overwrite needs an explicit policy instead.
-- Set sensitive creation permissions before writing, guard Unix APIs, dispose
-  owned streams, and keep incomplete output distinguishable from success.
+- Establish sensitive creation permissions before writing. For hardened I/O,
+  verify the relevant protection as described in [permissions.md](permissions.md).
+  Guard Unix APIs, dispose owned streams, and keep incomplete output
+  distinguishable from success.
 - Load [platform-differences.md](platform-differences.md) for a relevant sharing,
   deletion, casing, link, or attribute issue; do not infer filesystem behavior
   solely from the OS.

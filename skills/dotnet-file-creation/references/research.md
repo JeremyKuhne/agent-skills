@@ -11,6 +11,36 @@ Evidence base for the `dotnet-file-creation` skill. Keep three levels separate:
 Primary sources and independent security/storage guidance are indexed in
 [documentation.md](documentation.md).
 
+## Review on 2026-12-01
+
+The public [CVE-2026-96225 advisory](https://github.com/dotnet/announcements/issues/476)
+describes local privilege escalation through insecure global directories,
+symlink races, and unsafe permission changes in Unix named-mutex/shared-memory
+paths, including shared backing locations such as `/tmp/.dotnet`. The
+[runtime discussion](https://github.com/dotnet/runtime/issues/135706) and
+[hardening](https://github.com/dotnet/runtime/pull/135778) describe the issue
+and fix. The fix uses user-scoped locations by default and avoids changing
+directory permissions to make an untrusted path usable. Consult the advisory for
+affected versions and updates. This is a worked example of why location and
+permission repair are not trust checks, not a general file validator or proof
+that a proposed directory handle API exists.
+
+The inspected
+[Unix `SafeFileHandle` implementation](https://github.com/dotnet/runtime/blob/ed72fa730f77343f4daef4216aae1084acb6ca3e/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs)
+unlinks a saved path during `DeleteOnClose` release and ignores unlink errors.
+The prior scratch failure path attempted a second deletion by name. That
+replacement race required interference outside the recipe's stated trusted-parent
+boundary; it was not shown to be a cross-account vulnerability. The updated
+recipe makes one best-effort attempt and does not promise verified absence.
+
+The focused Pester suite ran on Ubuntu WSL2, ext4, PowerShell 7.6.10 and .NET
+10.0.15: **36 passed, 0 failed, 2 Windows-only cases skipped**. This includes the
+restrictive-umask scratch failure and ordinary cleanup, but does not count unlink
+calls. A separate session-only Linux native unlink interposer replaced the
+scratch name immediately after the first unlink: the original asset removed the
+replacement, while the updated asset preserved it. This controlled same-authority
+probe is not a second-account access-denial or hostile-parent certification.
+
 ## Review on 2026-09-09
 
 The initial review emphasized hardened recipes; usability review then exposed
@@ -36,7 +66,7 @@ point rule and an audit case, not an advanced caveat left to the reader to infer
 | Reviewed claim | Evidence | Resulting boundary |
 | --- | --- | --- |
 | A profile path proves privacy | Windows object-access and inheritance documentation; CERT secure-directory guidance | Ordinary apps can assume normal account protection; hardened claims require ownership, ancestors, contents, and effective child-access evidence. |
-| Requesting `600` guarantees exactly `600` | Linux `umask(2)` and default-ACL rules | Ordinary bits are bounded by the request; owner bits can be removed. Mode queries do not prove every ACL policy. |
+| Requesting `600` guarantees exactly `600` | Linux `umask(2)` and default-ACL rules | Under Linux POSIX mode/ACL rules, ordinary bits are bounded by the request and owner bits can be removed. Mode queries do not prove every ACL or backend policy. |
 | Both platform guards silence CA1416 | Microsoft CA1416 documentation | Both `OperatingSystem` and `RuntimeInformation.IsOSPlatform` are recognized; guard the Unix setter. |
 | Directory creation secures an existing tree | .NET 10.0.0 Unix filesystem source | Existing entries are reused; explicit Unix mode applies only to a newly created leaf. |
 | Unix `FileShare` equals Windows sharing | .NET 10.0.0 Unix SafeFileHandle source | Coarser, best-effort advisory locking; unsupported locking and configuration can remove exclusion. |
@@ -218,9 +248,10 @@ owner-only.
 
 ### The mode must be set at creation to be safe
 
-`File.WriteAllText` then `File.SetUnixFileMode` leaves the file at `644` in
-between. `FileStreamOptions.UnixCreateMode` passes the mode to `open`, closing
-the window.
+`File.WriteAllText` then `File.SetUnixFileMode` left the file at `644` in
+between in the measured environment. `FileStreamOptions.UnixCreateMode` passes
+the mode to `open`, avoiding that ordinary-mode repair window when enforced.
+It does not suppress every inherited ACL.
 
 ### umask subtracts, never adds
 
@@ -364,15 +395,15 @@ WSL, rather than executed as Pester, and reported:
 19 assertions, all PASS
 ```
 
-That historical harness result does not execute the current Unix Pester
-branches, the new recipe, or its new failure cases. Those need a fresh Linux run.
+That historical harness result did not execute the later Unix Pester branches
+or the new recipe. See the 2026-12-01 review above for a subsequent Linux run.
 
 ---
 
 ## Open questions
 
-- Whether the Linux figures and new recipes hold on the deployed .NET 10+
-  runtime; source inspection is not an executed Linux test.
+- Whether the Linux figures and recipes hold on other .NET 10+ versions,
+  filesystems, and deployment identities; one local execution is not universal.
 - macOS execution, including effective access with extended ACLs. Do not infer
   that a matching Unix mode query establishes the same access as on Linux.
 - Behavior on non-default filesystems: ReFS, network shares, and container

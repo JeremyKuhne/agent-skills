@@ -141,3 +141,10 @@ handle-relative/no-follow design with ownership and object-type checks. Merely
 rejecting a symlink once, or setting a no-follow flag for only the final leaf,
 is not a complete hostile-tree traversal protocol. This skill does not supply
 that stronger recipe.
+
+Ordinary opens can follow the final link, and an existing named pipe can block
+an open before a subsequent type check. A platform-specific nonblocking open,
+handle type check, and clearing `O_NONBLOCK` if appropriate can avoid that FIFO
+wait; they do not make device opens, ancestors, or subsequent path operations
+safe. Destructive open options can act even before validation; see
+[permissions.md](permissions.md).

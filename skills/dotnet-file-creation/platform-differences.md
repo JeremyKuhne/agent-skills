@@ -115,7 +115,9 @@ leading dot and set the attribute on Windows.
 | `FileSystemAclExtensions.CreateDirectory` supplies its descriptor for each newly created level | The Unix mode overload supplies the explicit mode for the new leaf only |
 
 Neither overload establishes the provenance or protection of existing
-directories. See [permissions.md](permissions.md).
+directories. Unix POSIX ACLs, macOS extended ACLs, and network filesystems do not
+share one inheritance model; a Windows explicit DACL can inherit parent ACEs
+unless protected. See [permissions.md](permissions.md).
 
 ## Paths
 
@@ -153,7 +155,8 @@ differs and will make your output non-deterministic across platforms.
 `File.CreateSymbolicLink` and `Directory.CreateSymbolicLink` are cross-platform,
 but the privilege is not: Windows requires `SeCreateSymbolicLinkPrivilege` or
 Developer Mode, while Unix allows any user to create one. Directory *junctions*
-on Windows need no privilege at all.
+on Windows need no special symlink privilege, but still require permission to
+create the entry and support from the filesystem.
 
 `File.ResolveLinkTarget(path, returnFinalTarget: true)` reports a supported link's
 target at that instant. It neither checks every ancestor and reparse-point type
