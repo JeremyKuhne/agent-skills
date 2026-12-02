@@ -105,6 +105,7 @@ every preferences file.
 | Persistent application data | `LocalApplicationData` when roaming is not intended | `LocalApplicationData`: `$XDG_DATA_HOME` or `~/.local/share` |
 | Rebuildable caches | An app subdirectory of `LocalApplicationData` | `$XDG_CACHE_HOME` or `~/.cache` |
 | Logs and restart state | An app subdirectory of `LocalApplicationData` | `$XDG_STATE_HOME` or `~/.local/state` |
+| Session-only runtime objects (locks, sockets) | Per-user `LocalApplicationData` subdirectory or scoped OS primitive | `$XDG_RUNTIME_DIR` when set and verified (no default path) |
 
 The XDG cache/state locations are not what `LocalApplicationData` returns; use
 an explicit platform-aware location policy. XDG environment paths must be
@@ -115,23 +116,33 @@ conventions for Caches and Logs, not the Linux XDG mapping.
 
 These are location conventions, not promises of privacy, ownership, roaming,
 backup, or local storage. Redirection and environment overrides can select a
-different volume or a network share. Elevated services must not trust a
-less-privileged caller's environment as their storage policy.
+different volume or a network share. Because Unix .NET reads `HOME` before
+`passwd` and honors `XDG_*` in `GetFolderPath`, privileged processes must not
+treat a less-privileged caller's `HOME`, `XDG_*`, or temp variables as their
+storage policy; use provisioned service directories instead.
 
-`GetFolderPath` with its default option can return an empty string when the
-folder is unavailable or absent. Reject empty and non-fully-qualified results
-before joining anything to them. `SpecialFolderOption.Create` may create the
-directory, but does not validate its ownership, ACL, or prior contents. On Unix,
-an unavailable home can also lead to an absolute filesystem-root fallback;
-qualification alone does not make that an appropriate application root.
+Validate `GetFolderPath` results before joining application paths:
 
-`XDG_RUNTIME_DIR` is a Linux convention for per-user, session-lifetime runtime
-objects, not persisted settings. Its specification expects a private,
-user-owned directory with mode `700`, but an environment value does not prove
-those conditions. Before relying on it, establish qualification, ownership,
-effective access, and suitable lifetime; use a provisioned private runtime
-location or stop if those cannot be established. Privileged processes should
-not treat a less-privileged caller's `HOME`, `XDG_*`, or temp overrides as authority.
+- With default `SpecialFolderOption.None`, an absent or unreadable folder (such
+  as `HOME=/nonexistent` failing `R_OK` on Unix) returns `""`, turning an
+  unguarded `Path.Join` into a relative path under the current directory.
+- On Unix, if neither `HOME` nor a `passwd` entry supplies a home directory, the
+  inspected runtime uses `"/"` as the home base (`UserProfile` returns `"/"`,
+  and XDG defaults become `"/.config"` or `"/.local/share"`, which a
+  containerized `root` process may be able to create). Reject empty,
+  non-fully-qualified, and `"/"` user roots before joining.
+- `SpecialFolderOption.Create` creates missing directories (using default modes
+  on Unix, not `700`), without validating ownership, symlinks, ACLs, or prior
+  contents. Create the application's own subdirectory with explicit restrictive
+  permissions.
+
+`$XDG_RUNTIME_DIR` is for login-session runtime objects (removed on logout,
+often memory-backed), not persisted settings. It has no default fallback, is
+often unset in containers, services, and cron jobs, and can still point to the
+invoking user's directory across `su` or `sudo -E`. Before relying on it, verify
+that it is set, fully qualified, owned by the effective UID, and mode `700`;
+otherwise use a provisioned private runtime directory or stop—never fall back to
+a predictable name in `/tmp`.
 
 ## Complete ordinary preferences example
 
@@ -292,18 +303,15 @@ Use `File.Replace` only after deciding its existing-destination, optional-backup
 and platform-specific metadata behavior fits the application. It is available
 on Unix too, but it is not a portable transaction or durability shortcut.
 
-Do not assume `File.Copy` tightens the destination to its parent's policy:
-the inspected Unix implementation can apply source mode bits, and the macOS
-clone path can copy source ACLs. A same-filesystem move generally preserves the
-source object's permissions; a cross-filesystem move can become copy and delete.
-Establish the destination's effective policy for the actual operation and
-backend rather than assuming copy and move have identical security semantics.
-
-For an atomic no-overwrite publication, do not assume `File.Move` with
-`overwrite: false` is a no-clobber primitive under concurrent writers. In the
-inspected .NET 10 Unix implementation, a destination-absence check precedes
-`rename`, which can replace a name created in between. Use a publication
-primitive whose atomic no-replace semantics are established for the deployment.
+Do not assume `File.Copy` or `File.Move` adopts the destination directory's
+permissions: Unix `File.Copy` can apply the source's mode or ACLs, while a
+same-volume `File.Move` retains the source file's permissions; see
+[platform-differences.md](platform-differences.md). Also do not treat
+`File.Move(source, destination, overwrite: false)` as an atomic no-clobber
+primitive under concurrent Unix writers: the inspected .NET 10 implementation
+checks destination absence before calling `rename`, which can overwrite an entry
+created in between. Use `FileMode.CreateNew` or a verified coordination
+primitive when atomic no-replace semantics are required.
 
 If readers must remain open during replacement, verify the exact primitive and
 sharing flags on the deployment. Do not turn a failed `Move` into a delete-old,

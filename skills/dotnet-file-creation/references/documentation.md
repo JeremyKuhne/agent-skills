@@ -37,7 +37,8 @@ These source links are pinned to .NET 10 releases. Recheck the deployed
 runtime when an implementation detail controls the decision.
 
 - [Unix filesystem implementation](https://raw.githubusercontent.com/dotnet/runtime/v10.0.0/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs) - leaf-only explicit directory modes, existing-directory reuse, rename and cross-device copy fallback
-- [.NET 10.0.15 Unix filesystem implementation](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs) - no-overwrite move checks the destination before attempting rename
+- [.NET 10.0.15 Unix filesystem implementation](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs) - no-overwrite move `lstat`-then-`rename` sequence and `CopyFile` behavior
+- [.NET 10.0.15 Unix folder resolution](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/Environment.GetFolderPathCore.Unix.cs) - `R_OK` empty-string return and missing-home `/` base fallback
 - [Windows filesystem implementation](https://raw.githubusercontent.com/dotnet/runtime/v10.0.0/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Windows.cs) - delegation to Windows move and replace primitives
 - [Unix SafeFileHandle implementation](https://raw.githubusercontent.com/dotnet/runtime/v10.0.0/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs) - exclusive create, coarse best-effort sharing, and managed unlink for `DeleteOnClose`
 
@@ -109,6 +110,8 @@ runtime when an implementation detail controls the decision.
 ## Moving, replacing, and durability
 
 - [File.Move](https://learn.microsoft.com/dotnet/api/system.io.file.move)
+- [Windows CopyFileW](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-copyfilew) - attribute copying and destination-symlink overwrite behavior
+- [Windows MoveFileExW](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-movefileexw) - same-volume rename versus cross-volume copy-and-delete and destination security-descriptor assignment
 - [File.Replace](https://learn.microsoft.com/dotnet/api/system.io.file.replace) - requires an existing destination, accepts an optional backup, and has platform-specific metadata semantics
 - [FileStream.Flush(Boolean)](https://learn.microsoft.com/dotnet/api/system.io.filestream.flush)
 - [FileStream.SafeFileHandle](https://learn.microsoft.com/dotnet/api/system.io.filestream.safefilehandle)

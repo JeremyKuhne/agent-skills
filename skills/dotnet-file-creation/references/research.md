@@ -16,22 +16,35 @@ Primary sources and independent security/storage guidance are indexed in
 The public [CVE-2026-96225 advisory](https://github.com/dotnet/announcements/issues/476)
 describes local privilege escalation through insecure global directories,
 symlink races, and unsafe permission changes in Unix named-mutex/shared-memory
-paths, including shared backing locations such as `/tmp/.dotnet`. The
+paths, including shared backing locations under `/tmp/.dotnet`. The
 [runtime discussion](https://github.com/dotnet/runtime/issues/135706) and
-[hardening](https://github.com/dotnet/runtime/pull/135778) describe the issue
-and fix. The fix uses user-scoped locations by default and avoids changing
-directory permissions to make an untrusted path usable. Consult the advisory for
-affected versions and updates. This is a worked example of why location and
-permission repair are not trust checks, not a general file validator or proof
-that a proposed directory handle API exists.
+[hardening PR](https://github.com/dotnet/runtime/pull/135778) moved user-scoped
+backing files to user-specific runtime/home locations by default, disallowed
+symlinks along backing paths, and stopped altering directory permissions to make
+untrusted paths usable. Consult the advisory for affected versions and updates.
+Those internal helpers are specific to runtime shared memory and do not expose a
+public directory-handle file API.
 
-The inspected
-[Unix `SafeFileHandle` implementation](https://github.com/dotnet/runtime/blob/ed72fa730f77343f4daef4216aae1084acb6ca3e/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs)
-unlinks a saved path during `DeleteOnClose` release and ignores unlink errors.
-The prior scratch failure path attempted a second deletion by name. That
-replacement race required interference outside the recipe's stated trusted-parent
-boundary; it was not shown to be a cross-account vulnerability. The updated
-recipe makes one best-effort attempt and does not promise verified absence.
+Source inspection of .NET 10.0.15 also confirmed several details incorporated
+into the topic pages:
+
+- [Unix `SafeFileHandle`](https://github.com/dotnet/runtime/blob/ed72fa730f77343f4daef4216aae1084acb6ca3e/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs)
+  unlinks its saved path during `DeleteOnClose` release and ignores unlink
+  errors. In `TrustedFileWrites.OpenNew`, a rejected Unix scratch open
+  previously called `Dispose()` and then `File.Delete(path)`, unlinking the name
+  twice. Although exploiting that gap required interference outside the recipe's
+  trusted-parent boundary, the updated helper skips the second delete when
+  `DeleteOnClose` was requested so disposal makes one best-effort unlink.
+- [Unix `GetFolderPathCore`](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/Environment.GetFolderPathCore.Unix.cs)
+  returns `""` under `SpecialFolderOption.None` when `access(..., R_OK)` fails,
+  substitutes `"/"` as the home base when neither `HOME` nor a `passwd` entry is
+  available, and reads `HOME` and `XDG_*` even in privileged processes.
+- [Unix `FileSystem`](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs)
+  copies source mode bits via `fchmod` in `CopyFile` and checks destination
+  absence with `lstat` before `rename` in `MoveFile(..., overwrite: false)`.
+- [FileStream argument validation](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/IO/Strategies/FileStreamHelpers.cs)
+  permits `preallocationSize > 0` only for `Create` and `CreateNew`, and deletes
+  the target path if preallocation fails.
 
 The focused Pester suite ran on Ubuntu WSL2, ext4, PowerShell 7.6.10 and .NET
 10.0.15: **36 passed, 0 failed, 2 Windows-only cases skipped**. This includes the

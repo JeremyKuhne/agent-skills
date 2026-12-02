@@ -40,14 +40,14 @@ Still report an obvious boundary issue found in a file consumer.
 
 | Area | What to check |
 | --- | --- |
-| Location and authority | Empty/relative roots, ambient working-directory dependence, user-controlled environment overrides in privileged code, user-editable configuration treated as trusted policy |
+| Location and authority | Empty, relative, or Unix `/` fallback roots; ambient working-directory dependence; caller `HOME`, `XDG_*`, or temp overrides trusted by privileged code; unverified `$XDG_RUNTIME_DIR`; user-editable files treated as policy |
 | Settings scope and roaming | Per-user "global" confused with all users; device-specific data in roaming storage; Windows roaming assumptions applied to Linux/macOS; sync guarantees inferred from a special-folder name |
 | Defaults and policy | Effective values written back to shared defaults or copied into every user store, lost inheritance/reset behavior, lower-trust providers overriding mandatory policy |
 | Paths | Root replacement, traversal, filename collisions, unauthorized destinations, links/reparse points in attacker-writable trees; normalization is not authorization |
 | Reads | Partial reads treated as complete, unbounded input allocation, malformed/truncated content accepted, defaults that hide a consequential read failure |
-| Creation and overwrite | `Exists`/create races, links or FIFOs opened before validation, destructive open options, stale trailing bytes, existing untrusted entries adopted, complete output required but partial output exposed |
-| Lifetime and failure | Leaked streams/handles, unawaited writes, cancellation leaving apparently complete output, disk-full/access/sharing failures swallowed, cleanup hiding the original error |
-| Permissions and trust | Creation-time protection and same-handle checks appropriate to the data, inherited ACLs, backend enforcement, copy/move metadata, actual lower-privilege writers |
+| Creation and overwrite | `Exists`/create races, links or Unix FIFOs opened before validation, destructive open options (`Create`, `Truncate`, `DeleteOnClose`) on unvalidated existing paths, stale trailing bytes, untrusted entries or old shared-temp caches adopted, partial output exposed |
+| Lifetime and failure | Leaked streams/handles, unawaited writes, `DeleteOnClose`/`FileShare.None` paths or unescaped arguments passed to child processes, cancellation leaving apparently complete output, disk-full/access/sharing failures swallowed, cleanup hiding the original error |
+| Permissions and trust | Creation-time protection and same-handle checks appropriate to the data, inherited ACLs (macOS/NFSv4 unmasked by `600`/`700`; Windows explicit DACL without `SE_DACL_PROTECTED`), backend enforcement, copy/move metadata, actual lower-privilege writers |
 | Publication and coordination | Replaced metadata matters, readers hold incompatible handles, lost read-modify-write updates, durability claimed without a supporting protocol |
 | Deletion and cleanup | Scope too broad, user input controls recursion, link races, active files swept by age alone, deletion described as secure erasure |
 | Portability | Casing assumptions, rooted-relative Windows paths, platform guards, different sharing/delete semantics, appropriate cache/state locations |

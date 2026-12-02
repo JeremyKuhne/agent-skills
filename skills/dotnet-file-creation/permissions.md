@@ -53,24 +53,6 @@ On Unix include ancestor replacement rights, ownership, modes, and ACLs.
 **Stop when this evidence is unavailable.** A successful `GetFolderPath`,
 `CreateDirectory`, `GetUnixFileMode`, or `ResolveLinkTarget` is not a trust check.
 
-For hardened I/O, establish the required protection at creation and verify the
-opened object's type, owner, and effective access as the policy requires before
-using it. When a check is needed, obtain metadata from that same handle rather
-than checking a path and reopening it. Trusted provisioning can supply the
-parent and inheritance evidence. The bundled file recipe's handle check verifies
-owner read/write **mode bits** only; it does not identify the owner or prove
-effective ACL access. Check link count or mount identity when the policy depends
-on it; these checks are snapshots, not protection against later changes.
-
-Verification is a snapshot, not proof that a filesystem or server enforces the
-reported policy. It cannot undo prior exposure, revoke existing handles, certify
-old contents, or secure a later rename or deletion by name. Check the actual
-deployment: FAT/exFAT on Windows do not persist per-file DACLs; SMB, NFS, FUSE,
-and translated mounts depend on server, mount, and identity policy. WSL DrvFS
-can use optional Unix metadata while Windows permissions still apply. A
-`FILE_PERSISTENT_ACLS` volume flag is capability evidence, not proof of the
-effective access policy.
-
 ## What the runtime actually exposes
 
 There is no cross-platform permission API. The runtime gives you two
@@ -91,7 +73,12 @@ Note where the attribute sits on `UnixCreateMode`: on the **setter**, not the
 property. Reflecting over the `PropertyInfo` shows nothing, and reading the
 property is always safe. Only the assignment is platform-gated.
 
-## Create a new file without a permission-repair window
+## Set restrictive permissions at creation
+
+Creating a file with default permissions and tightening it afterward leaves an
+exposure window: `File.WriteAllText` followed by `File.SetUnixFileMode` creates
+the file at `644` under default mode `666` and `umask 022` before narrowing it.
+Supply restrictive permissions in the creating call instead:
 
 ```csharp
 FileStreamOptions options = new()
@@ -110,50 +97,72 @@ using FileStream stream = File.Open(path, options);
 ```
 
 `path` must be a fully qualified, application-controlled destination, not an
-unchecked user-supplied path. The creation mechanism works for ordinary storage
-too; the stronger trusted-parent prerequisite applies when claiming hardened
-protection. `CreateNew` refuses an existing entry instead of truncating or
-adopting it. It does not secure ancestors or publish a complete payload atomically
-to readers.
+unchecked user-supplied path. `FileMode.CreateNew` refuses an existing entry
+instead of truncating or adopting it; it does not secure ancestors or publish a
+complete payload atomically to readers. `UnixCreateMode` passes the mode to the
+creating `open` call, avoiding the ordinary-mode repair window when enforced by
+the filesystem (though it does not suppress every kind of inherited ACL).
 
 CA1416 recognizes both `OperatingSystem.IsWindows()` and
 `RuntimeInformation.IsOSPlatform(OSPlatform.Windows)`. Guard the
 `UnixCreateMode` assignment: the setter, not the getter, is platform-specific.
 
-On Windows an ordinary app can rely on normal per-user ACL inheritance under
-its stated environment assumptions. A hardened claim requires a verified
-inheritable ACL or an explicit descriptor at creation. An explicit DACL can
-still receive inheritable parent ACEs; set `SE_DACL_PROTECTED` at creation when
-the policy forbids that inheritance, and verify the resulting file policy. A
-null DACL grants unrestricted access; an empty DACL is different. Protection
-does not choose the owner or remove parent delete rights. The runtime's
-named-mutex security-descriptor check is specific to wait handles, not a file
-privacy validator. If the required policy is unavailable, prefer a provisioned
-directory before custom Windows ACL code.
+On Windows, apply the same create-restricted principle:
 
-## Set the mode at creation
+- **Ordinary apps:** rely on normal per-user directory ACL inheritance under the
+  stated environment assumptions; a user-profile path alone is not hardened proof.
+- **Hardened creation:** require a verified file-inheritable parent DACL or pass
+  an explicit security descriptor at creation; prefer trusted provisioning over
+  custom Windows ACL code when possible.
+- **Protected DACLs (`SE_DACL_PROTECTED`):** Windows merges inheritable parent
+  ACEs into an explicit new-object DACL unless `SE_DACL_PROTECTED` is set. On a
+  protected directory, include `ContainerInherit | ObjectInherit` on allow rules
+  so child files and subdirectories inherit that policy instead of falling back
+  to the creator's token default DACL.
+- **Null versus empty DACL:** a **null** DACL grants unrestricted access to
+  everyone; an **empty** DACL contains no ACEs and grants no explicit access.
+- **Remaining boundaries:** a file DACL does not select the owner or prevent
+  deletion and replacement by someone holding `FILE_DELETE_CHILD` on the parent
+  directory. Do not reuse wait-handle ACL checks (such as named-mutex security
+  helpers) as file validators: wait handles lack parent-directory delete rights,
+  hard links, and file read/write access masks.
 
-`File.WriteAllText` followed by `File.SetUnixFileMode` can expose the file between
-the calls. With default Unix creation mode `666` and umask `022`, a new file is
-`644`; whether another account can reach it depends on the parent and ACLs.
+## Never mutate an untrusted existing file before validating it
 
-Setting the mode through `FileStreamOptions` passes it to the creating `open`
-instead. This avoids that ordinary-mode repair window on a filesystem that
-enforces the request; it does not suppress every kind of inherited ACL.
+Creation-time permissions apply **only when a new object is created**:
 
-The same principle appears on Windows in the ACL skill: supply the security
-descriptor at creation rather than creating and then repairing.
+- `FileMode.OpenOrCreate` and `FileMode.Create` leave an existing file's mode
+  and DACL unchanged. Do not use either to adopt an untrusted file.
+- `FileMode.Create` and `FileMode.Truncate` truncate an existing file before any
+  caller check can run. With `FileMode.Create` and `preallocationSize > 0`, a
+  failed preallocation in `.NET` also deletes the target path.
+- `FileOptions.DeleteOnClose` arms deletion on close or disposal, so rejecting
+  and disposing an opened existing handle can delete that file.
 
-`UnixCreateMode` applies only when a new file is created. `OpenOrCreate` and
-`Create` can open an existing object without tightening its permissions;
-`Create` also truncates it. Do not use either to adopt an untrusted file.
-`Create`, `Truncate`, preallocation, or `DeleteOnClose` can alter or schedule
-deletion of an existing object before a caller validates it. If an existing
-object must be accepted, open without destructive options, validate the opened
-object, then perform permitted changes through that handle. Do not infer that
-its old contents are trusted.
+If an existing object must be inspected, open it without destructive options,
+validate the opened handle first, and perform permitted changes through that
+handle. Validation still does not make preexisting contents trustworthy.
 
-## Requested modes and inherited ACLs
+## Creation requests versus post-open verification
+
+Keep creation-time requests distinct from handle verification:
+
+- **Creation requests:** `UnixCreateMode`, `CreateDirectory(path, mode)`, or a
+  Windows security descriptor avoid an initial exposure window on filesystems
+  that honor them, but they do not prove the resulting state.
+- **Bundled BCL mode check:** `File.GetUnixFileMode(stream.SafeFileHandle)`
+  verifies only that `umask` left owner read/write mode bits intact. It does
+  **not** identify the owner, check object type or link count, or inspect ACLs.
+- **Hardened handle verification:** when trusted provisioning does not already
+  establish the policy, inspect metadata on **that same open handle** (never a
+  path check followed by reopen) for expected owner, object type, effective
+  access, and—when policy requires—link count or mount identity.
+- **Snapshot limits:** verification describes the object at that moment. It
+  cannot undo prior exposure, revoke already-open handles, certify old contents,
+  prove a remote server enforces reported attributes, or bind later path-based
+  `Move` or `Delete` calls to that inode.
+
+## Requested modes, inherited ACLs, and filesystem support
 
 Measured on Linux with `umask 022`:
 
@@ -164,25 +173,35 @@ Measured on Linux with `umask 022`:
 | `666` | `644` |
 
 Without a default ACL, the mode is `requested & ~umask`. A mask can remove
-**owner bits too**: requesting `600` with umask `0777` produces `000`, not
+**owner bits too**: requesting `600` with `umask 0777` produces `000`, not
 `600`. On a filesystem enforcing this mode model, the request bounds ordinary
 permission bits; it does not guarantee an exact mode or the ability to reopen.
 
-On Linux filesystems using POSIX ACLs, a parent default ACL takes precedence
-over umask; the requested mode limits the new object's access ACL, including its
-group-class mask. A new directory can also inherit a default ACL of its own.
-Later children created with wider modes can make those entries effective on the
-children, although a correctly enforced `700` parent still restricts traversal.
+ACL inheritance and volume enforcement vary across platforms and mounts:
 
-macOS extended ACLs and NFSv4-style ACLs use different inheritance and access
-rules; OpenZFS behavior also depends on its configured ACL policy. Do not
-generalize the Linux POSIX mask rule to those backends. A mode query alone does
-not prove effective access or that a reported policy is enforced.
+- **Linux POSIX ACLs:** a parent default ACL takes precedence over `umask`, and
+  the requested mode bounds the new object's access ACL—including its
+  group-class `ACL_MASK`, so `600` or `700` masks out named-user and named-group
+  access on that object. However, creating a `700` directory still copies the
+  parent's default ACL as the new directory's default ACL; children created
+  inside it with wider modes can activate those inherited grants, even though an
+  enforced `700` parent blocks traversal by other unprivileged accounts.
+- **macOS extended ACLs and NFSv4 / OpenZFS ACLs:** `600` and `700` mode bits do
+  **not** mask inherited `allow` ACEs on macOS (`file_inherit`,
+  `directory_inherit`) or on NFSv4/OpenZFS datasets configured to pass inherited
+  ACEs through (such as `aclinherit=passthrough`). Do not generalize the Linux
+  POSIX mask rule to those backends; a mode query alone does not prove privacy.
+- **Non-ACL, remote, and translated mounts:** Windows FAT32 and exFAT do not
+  persist per-file DACLs (`FILE_PERSISTENT_ACLS` indicates volume capability,
+  not a restrictive policy). WSL DrvFS still applies Windows-side permissions
+  even when optional Unix metadata is enabled, and SMB, NFS, FUSE, or
+  container-mapped mounts depend on server, mount, and identity policy.
 
 Verify required access on the target deployment. Fail closed if restrictions
 cannot be enforced; do not fall back to an unrestricted create. Do not change
-the process-wide umask around an individual operation in a multithreaded program.
-Any deliberate permission widening belongs to a separately reviewed policy.
+the process-wide `umask` around an individual operation in a multithreaded
+program. Any deliberate permission widening belongs to a separately reviewed
+policy.
 
 ## Directories: the mode reaches the leaf only
 
@@ -216,11 +235,12 @@ be trusted. This sequence does not validate existing entries or establish trust
 through hostile ancestors.
 
 `CreateDirectory` is idempotent, not exclusive creation. On an **existing**
-directory it does not change the mode, establish ownership, or prove that the
-entry is not a link. Tightening a tree is a deliberate migration after validating
-its provenance and contents, not a way to make an attacker-created tree trusted.
-Even an exclusive native directory creation followed by opening its name is two
-operations; a later handle is not atomic proof that it is the created directory.
+directory—including a symbolic link to an existing directory—it succeeds without
+changing the target's mode, establishing ownership, or proving provenance.
+Tightening a tree is a deliberate migration after validating its provenance and
+contents, not a way to make an attacker-created tree trusted. Even at the native
+layer, creating a directory and opening a handle to its name are two separate
+operations, so a later handle is not atomic proof that this call created it.
 
 ## Handles
 

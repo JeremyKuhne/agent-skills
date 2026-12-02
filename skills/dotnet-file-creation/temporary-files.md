@@ -63,20 +63,31 @@ directory instead of this delete-on-close stream.
 
 ## Passing a file to a child process
 
-When a child must reopen a path, choose a parent and permissions appropriate to
-the data and both identities. Exclusively create and finish writing an
-operation-owned file, then close it without `DeleteOnClose` before starting the
-trusted executable. Pass the fully qualified path as one
-`ProcessStartInfo.ArgumentList` element with `UseShellExecute = false`; quoting
-does not secure the child's later lookup. Wait for the last consumer before
-cleanup, and report cleanup failure without hiding an operation failure.
+Do not pass a `CreateScratch` path (`FileShare.None` + `DeleteOnClose`) to an
+external program: on Windows, `FileShare.None` blocks the child's open, and even
+with read/write sharing, `DeleteOnClose` requires the child to request
+`FILE_SHARE_DELETE`; on Unix, `DeleteOnClose` unlinks on managed handle disposal
+rather than when the child exits.
 
-For a cooperating child, a supported pipe or file-handle handoff can avoid a
-path reopen. Check the target runtime and platform: the .NET 11
-`ProcessStartInfo.InheritedHandles` API supports `SafeFileHandle` and
-`SafePipeHandle`, not arbitrary `SafeHandle` types, and has launch and
-concurrency restrictions. The exclusive, delete-on-close scratch stream above
-is not a general path handoff.
+When a child process must open a file by path:
+
+1. Choose a parent directory and file permissions appropriate to the data and
+   both process identities.
+2. Exclusively create and write an operation-owned file, then **close** the
+   stream without `DeleteOnClose` before starting the child.
+3. Pass the fully qualified path as a single `ProcessStartInfo.ArgumentList`
+   element with `UseShellExecute = false` so spaces in `%TEMP%` are not split
+   into separate arguments. Argument escaping does not prevent a path swap
+   before the child opens the name.
+4. Delete the file after the last consumer exits, reporting cleanup failures
+   without hiding a process or operation failure.
+
+When no file path is needed, prefer standard input/output redirection or
+anonymous pipes. In .NET 11 and later (not .NET 10),
+`ProcessStartInfo.InheritedHandles` can pass `SafeFileHandle` and
+`SafePipeHandle` instances to a cooperating child—not arbitrary `SafeHandle`
+types—when `UseShellExecute` is `false`, `UserName` is unset, and no concurrent
+`Process.Start` call shares the same handle.
 
 ## When to use `Directory.CreateTempSubdirectory`
 
@@ -126,13 +137,17 @@ does.
 
 Do not open a fixed name such as `myapp-cache.json` in an untrusted shared root
 with `Create` or `OpenOrCreate`. Another account can pre-create the entry, even
-when the directory has the sticky bit. Randomness reduces collisions and name
+when the directory has the sticky bit. Appending `Environment.UserName` (such as
+`/tmp/myapp-<user>`) does not fix this: another user can still claim that name
+first, and `Environment.UserName` returns an empty string on Unix when the
+effective UID has no `/etc/passwd` entry. Randomness reduces collisions and name
 prediction; **exclusive creation**, not randomness, reserves the new entry.
 Neither makes hostile ancestors safe.
 
-The public CVE-2026-96225 advisory illustrates this class of problem in Unix
-named-mutex/shared-memory paths. It is not a general file-creation validator;
-see [references/research.md](references/research.md) for the bounded example.
+CVE-2026-96225 illustrates this failure class in .NET's Unix named-mutex and
+shared-memory backing paths under `/tmp/.dotnet`; see
+[references/research.md](references/research.md) for what the runtime changed
+and why its internal helpers are not a general file-validation API.
 
 ## Cleaning up
 

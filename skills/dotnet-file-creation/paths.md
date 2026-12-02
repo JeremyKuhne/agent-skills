@@ -136,15 +136,18 @@ object, not whether that object was trustworthy to begin with.
 Use the [trusted-parent prerequisites](permissions.md) when hardened protection
 is required, not for every ordinary app path. If an attacker can replace or
 redirect a relevant component, prefer moving the operation to private storage
-or trusted provisioning. If the hostile path cannot be avoided, stop and require a platform-specific
-handle-relative/no-follow design with ownership and object-type checks. Merely
-rejecting a symlink once, or setting a no-follow flag for only the final leaf,
-is not a complete hostile-tree traversal protocol. This skill does not supply
-that stronger recipe.
+or trusted provisioning. If the hostile path cannot be avoided, stop and require
+a platform-specific handle-relative/no-follow design with ownership and
+object-type checks. Merely rejecting a symlink once, or setting a no-follow flag
+for only the final leaf, is not a complete hostile-tree traversal protocol. This
+skill does not supply that stronger recipe.
 
-Ordinary opens can follow the final link, and an existing named pipe can block
-an open before a subsequent type check. A platform-specific nonblocking open,
-handle type check, and clearing `O_NONBLOCK` if appropriate can avoid that FIFO
-wait; they do not make device opens, ancestors, or subsequent path operations
-safe. Destructive open options can act even before validation; see
-[permissions.md](permissions.md).
+`FileMode.CreateNew` rejects an existing leaf (including a symlink or special
+file), though it still traverses ancestor links. Non-exclusive opens (`Open`,
+`OpenOrCreate`, `Create`, `Truncate`) can follow a final symlink, mutate an
+existing target before validation ([permissions.md](permissions.md)), or block
+indefinitely on a Unix FIFO (named-pipe special file) because .NET opens do not
+pass `O_NONBLOCK`. Native Unix code that opens an existing path with
+`O_NONBLOCK`, checks `fstat` (`S_ISREG`), and clears `O_NONBLOCK` via `fcntl`
+avoids the FIFO hang, but still does not make device nodes, untrusted ancestors,
+or later path operations safe.
