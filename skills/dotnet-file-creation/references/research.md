@@ -52,12 +52,13 @@ into the topic pages:
   when preallocation fails with space or size errors.
 
 The focused Pester suite ran on Ubuntu WSL2, ext4, PowerShell 7.6.10 and .NET
-10.0.15: **36 passed, 0 failed, 2 Windows-only cases skipped**. This includes the
-restrictive-umask scratch failure and ordinary cleanup, but does not count unlink
-calls. A separate session-only Linux native unlink interposer replaced the
-scratch name immediately after the first unlink: the original asset removed the
-replacement, while the updated asset preserved it. This controlled same-authority
-probe is not a second-account access-denial or hostile-parent certification.
+10.0.15, including the restrictive-umask scratch failure, ordinary cleanup, and
+a deterministic Linux `LD_PRELOAD` `unlink`-interposer test that replaces the
+scratch name immediately after the first unlink (`stream.Dispose()`): the
+original unconditional `File.Delete(path)` removed the replacement, whereas the
+updated asset preserves it. This controlled same-authority probe verifies the
+`DeleteOnClose` cleanup branch; it is not a second-account access-denial or
+hostile-parent certification.
 
 ## Review on 2026-09-09
 

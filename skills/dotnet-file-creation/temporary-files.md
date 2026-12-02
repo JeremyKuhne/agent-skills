@@ -86,8 +86,11 @@ When no file path is needed, prefer standard input/output redirection or
 anonymous pipes. In .NET 11 and later (not .NET 10),
 `ProcessStartInfo.InheritedHandles` can pass `SafeFileHandle` and
 `SafePipeHandle` instances to a cooperating child—not arbitrary `SafeHandle`
-types—when `UseShellExecute` is `false`, `UserName` is unset, and no concurrent
-`Process.Start` call shares the same handle.
+types—when `UseShellExecute` is `false` and `UserName` is unset. Keep handles
+non-inheritable beforehand, never share a handle across concurrent
+`Process.Start` calls, and on Windows coordinate concurrent native
+handle-inheriting child launches too (`Process.Start` temporarily enables
+inheritance on each listed handle via `SetHandleInformation`).
 
 ## When to use `Directory.CreateTempSubdirectory`
 

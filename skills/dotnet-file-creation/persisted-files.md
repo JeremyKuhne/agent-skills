@@ -128,9 +128,14 @@ Validate `GetFolderPath` results before joining application paths:
   unguarded `Path.Join` into a relative path under the current directory.
 - On Unix, if neither `HOME` nor a `passwd` entry supplies a home directory, the
   inspected runtime uses `"/"` as the home base (`UserProfile` returns `"/"`,
-  and XDG defaults become `"/.config"` or `"/.local/share"`, which a
-  containerized `root` process may be able to create). Reject empty,
-  non-fully-qualified, and `"/"` user roots before joining.
+  and XDG defaults become `"/.config"` or `"/.local/share"`, which are fully
+  qualified and which `SpecialFolderOption.Create` will create immediately under
+  container `root`). Rejecting only `"/"` on the derived folder result misses
+  `"/.config"` and `"/.local/share"`. On non-macOS Unix, when the relevant XDG
+  variable (`XDG_CONFIG_HOME` or `XDG_DATA_HOME`) is not a valid non-root
+  absolute path, validate `GetFolderPath(SpecialFolder.UserProfile, SpecialFolderOption.DoNotVerify)`
+  before calling `GetFolderPath(..., SpecialFolderOption.Create)`—while still
+  preserving valid non-root absolute XDG overrides when `HOME` is absent.
 - `SpecialFolderOption.Create` creates missing directories (using default modes
   on Unix, not `700`), without validating ownership, symlinks, ACLs, or prior
   contents. Create the application's own subdirectory with explicit restrictive
@@ -156,24 +161,24 @@ ordinary path.
 For a preferences object already held by the application:
 
 ```csharp
-Environment.SpecialFolder configuration = Environment.SpecialFolder.ApplicationData;
-Environment.SpecialFolder windowsLocal = Environment.SpecialFolder.LocalApplicationData;
-Environment.SpecialFolder folder = OperatingSystem.IsWindows() ? windowsLocal : configuration;
-string dataRoot = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.Create);
+string dataRoot = OrdinaryPreferences.GetDataRoot();
 byte[] payload = JsonSerializer.SerializeToUtf8Bytes(preferences);
 string settingsPath = OrdinaryPreferences.Save(dataRoot, payload);
 ```
 
-This selects non-roaming app data on Windows, configuration on Linux, and
-Application Support on macOS. The helper rejects an empty or relative root,
-creates the application directory, writes a uniquely named sibling file, closes
-it, and requests replacement. It inherits the Windows ACL and requests `700`
-for a new Unix application directory and `600` for the new file. Before
-publishing on Unix, it verifies that the resulting file mode retains owner read
-and write access; a restrictive `umask` therefore fails the save instead of
-publishing an unreadable file. Existing directories are reused, not certified
-or recursively repaired, and a mode check does not establish effective ACL
-access on every filesystem.
+`GetDataRoot` selects non-roaming app data on Windows, configuration on Linux,
+and Application Support on macOS. On non-macOS Unix, unless `XDG_CONFIG_HOME`
+is already a non-root absolute path, it checks `SpecialFolder.UserProfile` with
+`SpecialFolderOption.DoNotVerify` first so a missing or `"/"` home base fails
+before `SpecialFolderOption.Create` can create `"/.config"`. `Save` then rejects
+an empty, relative, or filesystem-root path, creates the application directory,
+writes a uniquely named sibling file, closes it, and requests replacement. It
+inherits the Windows ACL and requests `700` for a new Unix application directory
+and `600` for the new file. Before publishing on Unix, it verifies that the
+resulting file mode retains owner read and write access; a restrictive `umask`
+therefore fails the save instead of publishing an unreadable file. Existing
+directories are reused, not certified or recursively repaired, and a mode check
+does not establish effective ACL access on every filesystem.
 
 **Accepted risk:** normal account protections are assumed, one writer owns each
 update, and the latest replaceable preference may be lost after an unexpected

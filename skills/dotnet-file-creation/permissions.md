@@ -97,11 +97,14 @@ using FileStream stream = File.Open(path, options);
 ```
 
 `path` must be a fully qualified, application-controlled destination, not an
-unchecked user-supplied path. `FileMode.CreateNew` refuses an existing entry
-instead of truncating or adopting it; it does not secure ancestors or publish a
-complete payload atomically to readers. `UnixCreateMode` passes the mode to the
-creating `open` call, avoiding the ordinary-mode repair window when enforced by
-the filesystem (though it does not suppress every kind of inherited ACL).
+unchecked user-supplied path. `FileMode.CreateNew` refuses an existing resolved
+file instead of truncating or adopting it (and rejects any existing leaf on
+Unix, though Windows `CreateNew` without `FILE_FLAG_OPEN_REPARSE_POINT` can
+still follow a dangling leaf symlink; see [paths.md](paths.md)). It does not
+secure ancestors or publish a complete payload atomically to readers.
+`UnixCreateMode` passes the mode to the creating `open` call, avoiding the
+ordinary-mode repair window when enforced by the filesystem (though it does not
+suppress every kind of inherited ACL).
 
 CA1416 recognizes both `OperatingSystem.IsWindows()` and
 `RuntimeInformation.IsOSPlatform(OSPlatform.Windows)`. Guard the

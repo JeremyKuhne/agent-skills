@@ -129,9 +129,11 @@ tree without being symbolic links at all.
 
 `ResolveLinkTarget`, `GetAttributes`, and `Exists` followed by open are separate
 operations. An attacker able to replace a component can change it between the
-check and use. `CreateNew` protects the new leaf from an existing entry; it does
-not prevent redirection through ancestors. An open handle identifies the opened
-object, not whether that object was trustworthy to begin with.
+check and use. `CreateNew` refuses an existing resolved file (and any existing
+leaf on Unix, though Windows can still follow a dangling leaf symlink; see
+below), and never prevents redirection through ancestors. An open handle
+identifies the opened object, not whether that object was trustworthy to begin
+with.
 
 Use the [trusted-parent prerequisites](permissions.md) when hardened protection
 is required, not for every ordinary app path. If an attacker can replace or

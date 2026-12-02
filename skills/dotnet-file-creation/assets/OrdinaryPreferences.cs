@@ -5,6 +5,52 @@ using System.IO;
 
 public static class OrdinaryPreferences
 {
+    public static string GetDataRoot()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData,
+                Environment.SpecialFolderOption.Create);
+        }
+
+        if (!OperatingSystem.IsMacOS())
+        {
+            string? xdgConfig = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            if (!string.IsNullOrEmpty(xdgConfig) && xdgConfig.StartsWith('/'))
+            {
+                string fullOverride = Path.GetFullPath(xdgConfig);
+                if (fullOverride == Path.GetPathRoot(fullOverride))
+                {
+                    throw new InvalidOperationException(
+                        "XDG_CONFIG_HOME must not resolve to the filesystem root.");
+                }
+            }
+            else
+            {
+                string home = Environment.GetFolderPath(
+                    Environment.SpecialFolder.UserProfile,
+                    Environment.SpecialFolderOption.DoNotVerify);
+                if (string.IsNullOrEmpty(home) || !Path.IsPathFullyQualified(home))
+                {
+                    throw new InvalidOperationException(
+                        "Unable to determine a fully qualified user home directory.");
+                }
+
+                string fullHome = Path.GetFullPath(home);
+                if (fullHome == Path.GetPathRoot(fullHome))
+                {
+                    throw new InvalidOperationException(
+                        "The user home directory must not resolve to the filesystem root.");
+                }
+            }
+        }
+
+        return Environment.GetFolderPath(
+            Environment.SpecialFolder.ApplicationData,
+            Environment.SpecialFolderOption.Create);
+    }
+
     public static string CreateDirectory(string applicationDataDirectory)
     {
         ArgumentException.ThrowIfNullOrEmpty(applicationDataDirectory);
@@ -16,7 +62,15 @@ public static class OrdinaryPreferences
                 nameof(applicationDataDirectory));
         }
 
-        string directory = Path.Join(Path.GetFullPath(applicationDataDirectory), "ExampleApp");
+        string fullRoot = Path.GetFullPath(applicationDataDirectory);
+        if (fullRoot == Path.GetPathRoot(fullRoot))
+        {
+            throw new ArgumentException(
+                "The application-data directory must not be a filesystem root.",
+                nameof(applicationDataDirectory));
+        }
+
+        string directory = Path.Join(fullRoot, "ExampleApp");
 
         if (OperatingSystem.IsWindows())
         {
