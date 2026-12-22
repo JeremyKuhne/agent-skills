@@ -81,12 +81,50 @@ public static class FileCreationNativeMethods
 
     Context 'Ordinary application preferences' {
 
-        It 'rejects an unavailable or relative application-data root: <Root>' -ForEach @(
+        It 'rejects an unavailable, relative, or filesystem-root application-data root: <Root>' -ForEach @(
             @{ Root = '' }
             @{ Root = 'relative' }
+            @{ Root = [System.IO.Path]::GetPathRoot([Environment]::CurrentDirectory) }
         ) {
             Get-ThrownException { [OrdinaryPreferences]::CreateDirectory($Root) } |
                 Should -BeOfType ([System.ArgumentException])
+        }
+
+        It 'validates Linux home bases before creating XDG defaults while honoring valid XDG_CONFIG_HOME overrides' -Skip:(-not $IsLinux) {
+            $root = New-TempRoot
+            $originalHome = [Environment]::GetEnvironmentVariable('HOME')
+            $originalXdgConfig = [Environment]::GetEnvironmentVariable('XDG_CONFIG_HOME')
+            try {
+                [Environment]::SetEnvironmentVariable('XDG_CONFIG_HOME', $null)
+                [Environment]::SetEnvironmentVariable('HOME', '/')
+                Get-ThrownException { [OrdinaryPreferences]::GetDataRoot() } |
+                    Should -BeOfType ([System.InvalidOperationException])
+
+                $relativeHomePath = Join-Path ([Environment]::CurrentDirectory) 'relative-home-probe'
+                [Environment]::SetEnvironmentVariable('HOME', 'relative-home-probe')
+                Get-ThrownException { [OrdinaryPreferences]::GetDataRoot() } |
+                    Should -BeOfType ([System.InvalidOperationException])
+                $relativeHomePath | Should -Not -Exist
+
+                [Environment]::SetEnvironmentVariable('HOME', '/')
+                [Environment]::SetEnvironmentVariable('XDG_CONFIG_HOME', '/')
+                Get-ThrownException { [OrdinaryPreferences]::GetDataRoot() } |
+                    Should -BeOfType ([System.InvalidOperationException])
+
+                $override = Join-Path $root 'xdg-override'
+                [Environment]::SetEnvironmentVariable('XDG_CONFIG_HOME', $override)
+                $resolved = [OrdinaryPreferences]::GetDataRoot()
+                $resolved | Should -Be $override
+                $resolved | Should -Exist
+
+                $savedPath = [OrdinaryPreferences]::Save($resolved, [System.Text.Encoding]::UTF8.GetBytes('{}'))
+                [System.IO.File]::ReadAllText($savedPath) | Should -Be '{}'
+            }
+            finally {
+                [Environment]::SetEnvironmentVariable('HOME', $originalHome)
+                [Environment]::SetEnvironmentVariable('XDG_CONFIG_HOME', $originalXdgConfig)
+                Remove-Item -LiteralPath $root -Recurse -Force
+            }
         }
 
         It 'creates the app directory, saves preferences, and replaces a longer previous value' {
@@ -194,7 +232,7 @@ public static class FileCreationNativeMethods
             finally { Remove-Item -LiteralPath $root -Recurse -Force }
         }
 
-        It 'fails and removes new files when umask removes owner access on Unix' -Skip:$IsWindows {
+        It 'fails and cleans new and scratch files when umask removes owner access on Unix' -Skip:$IsWindows {
             $root = New-TempRoot
             try {
                 $destination = [TrustedFileWrites]::GetPath($root, 'settings')
@@ -203,6 +241,9 @@ public static class FileCreationNativeMethods
                 try {
                     Get-ThrownException {
                         [TrustedFileWrites]::CreateNew($root, 'new').Dispose()
+                    } | Should -BeOfType ([System.UnauthorizedAccessException])
+                    Get-ThrownException {
+                        [TrustedFileWrites]::CreateScratch($root).Dispose()
                     } | Should -BeOfType ([System.UnauthorizedAccessException])
                     Get-ThrownException {
                         [TrustedFileWrites]::PublishLastWriterWins(
@@ -218,6 +259,207 @@ public static class FileCreationNativeMethods
                 @(Get-ChildItem -LiteralPath $root -Force).Count | Should -Be 1
             }
             finally { Remove-Item -LiteralPath $root -Recurse -Force }
+        }
+
+        It 'preserves a replacement entry after DeleteOnClose disposal unlinks a rejected scratch file on Linux' -Skip:(-not $IsLinux) {
+            $workRoot = New-TempRoot
+            try {
+                $scratchRoot = Join-Path $workRoot 'scratch'
+                [System.IO.Directory]::CreateDirectory($scratchRoot) | Out-Null
+                $interposerPath = Join-Path $workRoot 'libscratch_interposer.so'
+                $compiler = @(Get-Command cc, gcc, clang -CommandType Application -ErrorAction SilentlyContinue)[0]
+
+                if ($null -ne $compiler) {
+                    $cSourcePath = Join-Path $workRoot 'interposer.c'
+                    [System.IO.File]::WriteAllText($cSourcePath, @'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+#include <unistd.h>
+
+static int replaced = 0;
+
+int unlink(const char *pathname)
+{
+    int (*real_unlink)(const char *) = (int (*)(const char *))dlsym(RTLD_NEXT, "unlink");
+    if (real_unlink == NULL)
+    {
+        errno = ENOSYS;
+        return -1;
+    }
+
+    int result = real_unlink(pathname);
+    if (result == 0 && !replaced && pathname != NULL && strstr(pathname, "item-scratch-") != NULL)
+    {
+        replaced = 1;
+        int saved_errno = errno;
+        int fd = open(pathname, O_CREAT | O_EXCL | O_WRONLY, 0600);
+        if (fd >= 0)
+        {
+            const char payload[] = "replacement";
+            ssize_t written = write(fd, payload, sizeof(payload) - 1);
+            (void)written;
+            close(fd);
+        }
+        errno = saved_errno;
+    }
+
+    return result;
+}
+'@ + "`n")
+                    & $compiler.Source -shared -fPIC -O2 -o $interposerPath $cSourcePath -ldl
+                    $LASTEXITCODE | Should -Be 0 -Because 'the C unlink interposer must compile cleanly'
+                }
+                elseif ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq [System.Runtime.InteropServices.Architecture]::X64 -and
+                    $null -ne (Get-Command as -CommandType Application -ErrorAction SilentlyContinue) -and
+                    $null -ne (Get-Command ld -CommandType Application -ErrorAction SilentlyContinue)) {
+                    $asmPath = Join-Path $workRoot 'interposer.s'
+                    $objPath = Join-Path $workRoot 'interposer.o'
+                    [System.IO.File]::WriteAllText($asmPath, @'
+.section .rodata
+needle:
+    .asciz "item-scratch-"
+payload:
+    .ascii "replacement"
+
+.section .bss
+hooked:
+    .byte 0
+
+.section .text
+.global unlink
+.type unlink, @function
+unlink:
+    push %rbx
+    push %r12
+    sub $8, %rsp
+    mov %rdi, %rbx
+    mov $87, %eax
+    syscall
+    test %rax, %rax
+    js .Lerror
+    cmpb $0, hooked(%rip)
+    jne .Lsuccess
+    mov %rbx, %rdi
+    lea needle(%rip), %rsi
+    call strstr@PLT
+    test %rax, %rax
+    je .Lsuccess
+    movb $1, hooked(%rip)
+    mov $2, %eax
+    mov %rbx, %rdi
+    mov $193, %esi
+    mov $384, %edx
+    syscall
+    test %rax, %rax
+    js .Lsuccess
+    mov %rax, %r12
+    mov %rax, %rdi
+    lea payload(%rip), %rsi
+    mov $11, %edx
+    mov $1, %eax
+    syscall
+    mov %r12, %rdi
+    mov $3, %eax
+    syscall
+.Lsuccess:
+    xor %eax, %eax
+    jmp .Lreturn
+.Lerror:
+    mov %rax, %r12
+    call __errno_location@PLT
+    neg %r12d
+    mov %r12d, (%rax)
+    mov $-1, %rax
+.Lreturn:
+    add $8, %rsp
+    pop %r12
+    pop %rbx
+    ret
+.size unlink, .-unlink
+.section .note.GNU-stack,"",@progbits
+'@ + "`n")
+                    & as -o $objPath $asmPath
+                    $LASTEXITCODE | Should -Be 0 -Because 'the x64 unlink interposer must assemble cleanly'
+                    & ld -shared -o $interposerPath $objPath
+                    $LASTEXITCODE | Should -Be 0 -Because 'the x64 unlink interposer must link cleanly'
+                }
+                else {
+                    throw 'Linux unlink-interposer test requires cc/gcc/clang (or GNU as/ld on x64).'
+                }
+
+                $probeScriptPath = Join-Path $workRoot 'probe.ps1'
+                [System.IO.File]::WriteAllText($probeScriptPath, @'
+param(
+    [Parameter(Mandatory)] [string] $AssetPath,
+    [Parameter(Mandatory)] [string] $ScratchRoot
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -Path $AssetPath
+Add-Type -TypeDefinition @"
+using System.Runtime.InteropServices;
+public static class ScratchInterposerNative
+{
+    [DllImport("libc", EntryPoint = "umask", SetLastError = true)]
+    public static extern uint SetUmask(uint mask);
+}
+"@
+
+$previousMask = [ScratchInterposerNative]::SetUmask(0x1FF)
+try {
+    try {
+        [TrustedFileWrites]::CreateScratch($ScratchRoot).Dispose()
+        throw 'Expected CreateScratch to fail when umask strips owner access.'
+    }
+    catch {
+        if ($_.Exception.InnerException -isnot [System.UnauthorizedAccessException]) {
+            throw
+        }
+    }
+}
+finally {
+    [void][ScratchInterposerNative]::SetUmask($previousMask)
+}
+'@)
+
+                $assetPath = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../skills/dotnet-file-creation/assets/TrustedFileWrites.cs')).Path
+                $pwshPath = Join-Path $PSHOME 'pwsh'
+                $startInfo = [System.Diagnostics.ProcessStartInfo]::new($pwshPath)
+                $startInfo.UseShellExecute = $false
+                $startInfo.RedirectStandardOutput = $true
+                $startInfo.RedirectStandardError = $true
+                $startInfo.ArgumentList.Add('-NoLogo')
+                $startInfo.ArgumentList.Add('-NoProfile')
+                $startInfo.ArgumentList.Add('-File')
+                $startInfo.ArgumentList.Add($probeScriptPath)
+                $startInfo.ArgumentList.Add($assetPath)
+                $startInfo.ArgumentList.Add($scratchRoot)
+                $startInfo.Environment['LD_PRELOAD'] = $interposerPath
+
+                $process = [System.Diagnostics.Process]::Start($startInfo)
+                try {
+                    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+                    $stderrTask = $process.StandardError.ReadToEndAsync()
+                    $process.WaitForExit()
+                    [void]$stdoutTask.GetAwaiter().GetResult()
+                    $stderr = $stderrTask.GetAwaiter().GetResult()
+                    $process.ExitCode | Should -Be 0 -Because $stderr
+                }
+                finally {
+                    $process.Dispose()
+                }
+
+                $remainingFiles = @([System.IO.Directory]::GetFiles($scratchRoot))
+                $remainingFiles.Count | Should -Be 1
+                [System.IO.File]::SetUnixFileMode($remainingFiles[0], $script:OwnerOnlyFile)
+                [System.IO.File]::ReadAllText($remainingFiles[0]) | Should -Be 'replacement'
+            }
+            finally {
+                Remove-Item -LiteralPath $workRoot -Recurse -Force
+            }
         }
 
         It 'inherits the deliberately restricted Windows file ACL for new and published files' -Skip:(-not $IsWindows) {

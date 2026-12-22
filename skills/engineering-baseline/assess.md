@@ -137,6 +137,10 @@ publishing them is not.
 
 ## 5. Hand off specialized domains
 
+- For domain 3 coverage findings, run the code-coverage skill to validate the
+  report scope, choose targets, or close meaningful gaps. This baseline scores
+  whether collection and an appropriate changed-code gate exist and can wire
+  them in; that skill designs the measurement and the policy.
 - For domain 7 findings on code that handles untrusted input, run the security
   review skill rather than judging vulnerability shapes here.
 - For domain 6 findings about runner choice, matrices, duplicate triggers,
