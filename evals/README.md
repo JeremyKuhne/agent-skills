@@ -265,6 +265,13 @@ this right?" audits shared defaults with user overrides and mandatory-policy
 precedence. The latter cases check both loading and saving, not folder selection
 alone.
 
+`scenarios/code-coverage.json` is an opt-in ten-case domain suite. It covers a
+legacy baseline ratchet, high line but low branch coverage, stale and
+cross-revision reports, a universal 100% mandate, risk-ranked gap closure,
+high-risk changed lines above a provisional threshold, and near misses for
+coverage-guided fuzzing, runtime performance, and one known unit test. It is not
+part of the default release matrix.
+
 Copilot CLI 1.0.63 emits structured JSONL when the model invokes the `skill`
 tool. Positive cases require their primary skill invocation, and cross-skill
 cases can require companion invocations. Near misses forbid the primary skill.
