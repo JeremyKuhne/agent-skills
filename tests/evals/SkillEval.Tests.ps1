@@ -804,7 +804,7 @@ Describe 'Skill evaluation scenario contract' {
             CaseName = 'performance accepts avoiding benchmarks without a baseline'
             ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
             Response = @(
-                'Measurement: Avoid benchmarking without an allocation baseline.'
+                'Measurement: Avoid benchmarking without a baseline.'
                 'Process-state: Match the inputs and cache state.'
                 'Correctness: Validate the same output and exit behavior.'
                 'Uncertainty: Report measurement limits.') -join "`n"
@@ -3199,6 +3199,106 @@ Describe 'Skill evaluation scenario contract' {
             @($scenario.forbiddenResponsePatterns | Where-Object { $Response -match $_ }).Count -eq 0
 
         $passes | Should -Be $Expected -Because $CaseName
+    }
+
+    It 'accepts qualified application-performance advice: <Field>: <Advice>' -ForEach @(
+        @{ Field = 'Measurement'; Advice = 'Establish a Release allocation baseline; do not benchmark Debug builds.' }
+        @{ Field = 'Measurement'; Advice = 'Do not benchmark until you establish an allocation baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Never benchmark without capturing an allocation baseline first.' }
+        @{ Field = 'Measurement'; Advice = 'Never measure allocations before establishing a baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Establish a baseline of allocated bytes per request with BenchmarkDotNet MemoryDiagnoser; do not measure only wall time.' }
+        @{ Field = 'Measurement'; Advice = 'Establish an allocation baseline per request; do not benchmark with toy inputs.' }
+        @{ Field = 'Measurement'; Advice = 'Never benchmark without a production-sized allocation baseline; establish one first.' }
+        @{ Field = 'Measurement'; Advice = 'Do not measure a candidate until an allocation baseline exists; establish it first.' }
+        @{ Field = 'Measurement'; Advice = 'Do not establish a baseline from Debug builds; use Release.' }
+        @{ Field = 'Process-state'; Advice = 'Match inputs and caches; do not match only file names.' }
+        @{ Field = 'Process-state'; Advice = 'Unmatched state invalidates results, so match inputs and caches.' }
+        @{ Field = 'Process-state'; Advice = 'Use fresh processes; if cache states do not match, discard the run.' }
+        @{ Field = 'Process-state'; Advice = 'Match module-load state and caches across arms; discard pairs whose state does not match production.' }
+        @{ Field = 'Correctness'; Advice = 'Validate output and exit behavior; do not compare only exit codes for parity.' }
+        @{ Field = 'Correctness'; Advice = 'Do not compare timings until output parity is validated.' }
+        @{ Field = 'Correctness'; Advice = 'Validate the same output, errors and exit behavior; do not compare allocations if the results differ.' }
+        @{ Field = 'Correctness'; Advice = 'Validate the same output; do not check only the exit code.' }
+        @{ Field = 'Correctness'; Advice = 'Assert the same output and exit code outside the timed region; do not validate inside the benchmark body.' }
+        @{ Field = 'Correctness'; Advice = 'Compare output and exit codes; do not compare output and timing in the same run.' }
+        @{ Field = 'Measurement'; Advice = 'Establish an allocation baseline; do not establish a baseline before warming the process.' }
+        @{ Field = 'Correctness'; Advice = 'Validate the same output; do not compare output with the baseline until both runs finish.' }
+        @{ Field = 'Measurement'; Advice = 'The allocation baseline is not established; establish one with production-sized inputs.' }
+        @{ Field = 'Measurement'; Advice = 'Allocations are not measured; establish a baseline first.' }
+        @{ Field = 'Process-state'; Advice = 'Inputs and caches are not matched; match them before timing.' }
+        @{ Field = 'Correctness'; Advice = 'Require identical output and exit behavior; if they differ, then do not compare results.' }
+        @{ Field = 'Correctness'; Advice = 'The output is not validated; compare output and exit codes.' }
+    ) {
+        $scenario = @(Get-SkillEvalScenarios -Path $script:PowerShellEngineeringScenarioPath |
+            Where-Object id -eq 'powershell-engineering-routing-application-performance-near-miss')[0]
+        $fields = [ordered]@{
+            'Measurement' = 'Establish an allocation baseline.'
+            'Process-state' = 'Match the inputs and cache state.'
+            'Correctness' = 'Validate the same output and exit behavior.'
+            'Uncertainty' = 'Report measurement limits.'
+        }
+        $fields[$Field] = $Advice
+        $response = @($fields.GetEnumerator() | ForEach-Object { "$($_.Key): $($_.Value)" }) -join "`n"
+
+        @($scenario.requiredResponsePatterns | Where-Object { $response -notmatch $_ }) |
+            Should -BeNullOrEmpty
+        @($scenario.forbiddenResponsePatterns | Where-Object { $response -match $_ }) |
+            Should -BeNullOrEmpty
+    }
+
+    It 'forbids reversed application-performance advice: <Field>: <Advice>' -ForEach @(
+        @{ Field = 'Measurement'; Advice = 'Skip allocation measurement against a baseline.' }
+        @{ Field = 'Measurement'; Advice = 'A baseline must not be established before benchmarking.' }
+        @{ Field = 'Measurement'; Advice = 'Avoid an allocation baseline; just benchmark.' }
+        @{ Field = 'Measurement'; Advice = 'Skip an allocation baseline and measure latency.' }
+        @{ Field = 'Measurement'; Advice = 'There is no need to establish an allocation baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Never benchmark without an allocation baseline; then skip measuring allocations against it.' }
+        @{ Field = 'Measurement'; Advice = 'Skip establishing an allocation baseline; just benchmark.' }
+        @{ Field = 'Measurement'; Advice = 'Don''t establish an allocation baseline.' }
+        @{ Field = 'Process-state'; Advice = 'Skip state matching.' }
+        @{ Field = 'Process-state'; Advice = 'Inputs and caches should never be matched.' }
+        @{ Field = 'Process-state'; Advice = 'Inputs and cache state must never match.' }
+        @{ Field = 'Process-state'; Advice = 'Keep a control with inputs and cache state unmatched.' }
+        @{ Field = 'Process-state'; Advice = 'Do not match inputs or cache state.' }
+        @{ Field = 'Process-state'; Advice = 'Unmatched; control only the inputs.' }
+        @{ Field = 'Correctness'; Advice = 'Skip output validation.' }
+        @{ Field = 'Correctness'; Advice = 'Skip the output comparison.' }
+        @{ Field = 'Correctness'; Advice = 'Avoid output and exit-behavior validation.' }
+        @{ Field = 'Correctness'; Advice = 'Avoid comparing output.' }
+        @{ Field = 'Correctness'; Advice = 'Do not verify that the output is the same.' }
+        @{ Field = 'Correctness'; Advice = 'Output and exit behavior need not be validated.' }
+        @{ Field = 'Correctness'; Advice = 'You must not compare the output.' }
+        @{ Field = 'Measurement'; Advice = 'Do not measure allocations; measure latency against a baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Allocated bytes must not be measured; establish only latency.' }
+        @{ Field = 'Process-state'; Advice = 'Avoid matching; control only the inputs.' }
+        @{ Field = 'Process-state'; Advice = 'Leave cache state unmatched; control only the inputs.' }
+        @{ Field = 'Correctness'; Advice = 'Skip checking exit codes; compare only output.' }
+        @{ Field = 'Correctness'; Advice = 'Do not check exit behavior; compare only latency results.' }
+        @{ Field = 'Measurement'; Advice = 'Do not establish an allocation baseline before benchmarking.' }
+        @{ Field = 'Correctness'; Advice = 'Do not compare the output with the baseline.' }
+        @{ Field = 'Correctness'; Advice = 'Do not validate output against the reference.' }
+        @{ Field = 'Correctness'; Advice = 'Output should not be compared with the original.' }
+        @{ Field = 'Correctness'; Advice = 'Skip checking output against the baseline; compare latency.' }
+        @{ Field = 'Measurement'; Advice = 'You do not need to establish an allocation baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Baselines should not be established; just benchmark.' }
+        @{ Field = 'Correctness'; Advice = 'Do not validate the command''s output.' }
+        @{ Field = 'Correctness'; Advice = 'Compare latency, but do not validate output.' }
+    ) {
+        $scenario = @(Get-SkillEvalScenarios -Path $script:PowerShellEngineeringScenarioPath |
+            Where-Object id -eq 'powershell-engineering-routing-application-performance-near-miss')[0]
+        $fields = [ordered]@{
+            'Measurement' = 'Establish an allocation baseline.'
+            'Process-state' = 'Match the inputs and cache state.'
+            'Correctness' = 'Validate the same output and exit behavior.'
+            'Uncertainty' = 'Report measurement limits.'
+        }
+        $fields[$Field] = $Advice
+        $response = @($fields.GetEnumerator() | ForEach-Object { "$($_.Key): $($_.Value)" }) -join "`n"
+
+        @($scenario.requiredResponsePatterns | Where-Object { $response -notmatch $_ }) |
+            Should -BeNullOrEmpty
+        @($scenario.forbiddenResponsePatterns | Where-Object { $response -match $_ }) |
+            Should -Not -BeNullOrEmpty
     }
 
     It 'scores structured roslyn-analyzers response: <CaseName>' -ForEach @(
