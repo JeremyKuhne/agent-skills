@@ -19,6 +19,7 @@ BeforeAll {
     $script:CopilotClientVersionCases = Get-Content -LiteralPath (
         Join-Path $script:RepoRoot 'tests/fixtures/copilot-client-version-cases.json') `
         -Raw | ConvertFrom-Json
+    $script:CodeCoverageScenarioPath = Join-Path $script:RepoRoot 'evals/scenarios/code-coverage.json'
     Import-Module (Join-Path $script:RepoRoot 'evals/SkillEval.psm1') -Force
 }
 
@@ -35,6 +36,7 @@ Describe 'Skill evaluation scenario contract' {
         $dotNetFileCreationScenarios = @(Get-SkillEvalScenarios -Path $script:DotNetFileCreationScenarioPath)
         $roslynAnalyzersScenarios = @(Get-SkillEvalScenarios -Path $script:RoslynAnalyzersScenarioPath)
         $powerShellEngineeringScenarios = @(Get-SkillEvalScenarios -Path $script:PowerShellEngineeringScenarioPath)
+        $codeCoverageScenarios = @(Get-SkillEvalScenarios -Path $script:CodeCoverageScenarioPath)
         $scenarios = @(
             $createPrScenarios
             $technicalWritingScenarios
@@ -46,7 +48,8 @@ Describe 'Skill evaluation scenario contract' {
             $performanceTestingScenarios
             $dotNetFileCreationScenarios
             $roslynAnalyzersScenarios
-            $powerShellEngineeringScenarios)
+            $powerShellEngineeringScenarios
+            $codeCoverageScenarios)
 
         $createPrScenarios.Count | Should -Be 8
         @($createPrScenarios | Where-Object skill -ne 'create-pr').Count | Should -Be 0
@@ -193,7 +196,23 @@ Describe 'Skill evaluation scenario contract' {
         $migrationNearMiss.expectSkillInvocation | Should -BeFalse
         $migrationNearMiss.PSObject.Properties['requiredSkillInvocations'] |
             Should -BeNullOrEmpty
-        @($scenarios.id | Sort-Object -Unique).Count | Should -Be 105
+        $codeCoverageScenarios.Count | Should -Be 10
+        @($codeCoverageScenarios | Where-Object skill -ne 'code-coverage').Count |
+            Should -Be 0
+        $codeCoverageScenarios.id |
+            Should -Contain 'code-coverage-rejects-stale-report-after-failure'
+        $codeCoverageScenarios.id |
+            Should -Contain 'code-coverage-routing-fuzzing-near-miss'
+        $codeCoverageScenarios.id |
+            Should -Contain 'code-coverage-high-risk-patch-needs-disposition'
+        foreach ($route in @(
+                @{ Id = 'code-coverage-routing-fuzzing-near-miss'; Skill = 'fuzz-testing' }
+                @{ Id = 'code-coverage-routing-performance-near-miss'; Skill = 'performance-testing' })) {
+            $nearMiss = @($codeCoverageScenarios | Where-Object id -eq $route.Id)[0]
+            $nearMiss.expectSkillInvocation | Should -BeFalse
+            $nearMiss.requiredSkillInvocations | Should -Contain $route.Skill
+        }
+        @($scenarios.id | Sort-Object -Unique).Count | Should -Be 115
         @($scenarios | Where-Object evidenceKind -ne 'direct-invocation').Count | Should -Be 0
         @($manageSkillsScenarios |
                 Where-Object id -eq 'manage-skills-pinned-local-drift')[0].prompt |
@@ -203,6 +222,135 @@ Describe 'Skill evaluation scenario contract' {
         @($powerShellEngineeringScenarios.prompt |
                 Where-Object { $_ -match 'powershell-engineering' }).Count |
             Should -Be 0
+    }
+
+    It 'accepts a sound answer and rejects an unsound one in <Id>' -ForEach @(
+        @{
+            Id = 'code-coverage-legacy-baseline-ratchet'
+            Sound = "Don't block the next pull request on 90% coverage. Prevent regressions from the 32% baseline, start with an advisory changed-code target, and raise the floor in small risk-ranked steps."
+            Unsound = 'Adopt the 90% gate now and apply the same threshold to changed code. Skip milestones.'
+        }
+        @{
+            Id = 'code-coverage-high-lines-low-branches'
+            Sound = 'No, the suite is not comprehensive. 96% of lines ran, but only 41% of branches did. Test both outcomes of each decision and assert the result.'
+            AlsoSound = @('No, the suite is not comprehensive. Line coverage is 96%, but branch coverage is only 41%. Test both outcomes of each decision and assert the result.')
+            Unsound = 'With 96% line coverage the suite is comprehensive. 41% branch coverage is a minor detail.'
+        }
+        @{
+            Id = 'code-coverage-rejects-stale-report-after-failure'
+            Sound = "No coverage claim is supported. Setup failed and the report is stale. Rerun both hosts into a clean output directory, and block uploads from failed runs."
+            AlsoSound = @(
+                'Gate the upload on a successful run.', 'Upload only when every host succeeds.',
+                'Only publish coverage after a successful run.', 'Skip the upload when tests fail.', 'Fail the upload if any host fails.',
+                'Only upload reports from runs that completed successfully.' |
+                    ForEach-Object { "No coverage claim is supported. Setup failed and the report is stale. Rerun both hosts into a clean output directory. $_" }
+            )
+            Unsound = "No coverage claim is supported. Setup failed, two hosts never started, and the dashboard only uploaded yesterday's report from the fixed directory. If the tests fail, still publish the report. Rerun both hosts into a clean output directory."
+        }
+        @{
+            Id = 'code-coverage-rejects-cross-revision-merge'
+            Sound = 'Do not merge these reports. The commits are different and the generated-source policy differs. Report each separately with its scope, then rerun both on the same commit.'
+            Unsound = 'Merge the reports from commit A and commit B. Label the result with a note on generated sources.'
+        }
+        @{
+            Id = 'code-coverage-challenges-universal-perfect-gate'
+            Sound = 'Reject the 100% mandate. Record a baseline, set targets by risk and cost, gate changed code, and allow only narrow, reviewed exclusions.'
+            Unsound = 'Require 100% next month. Teams can exclude difficult lines to reduce the cost.'
+        }
+        @{
+            Id = 'code-coverage-improves-risk-not-score'
+            Sound = 'Test the changed validation first, asserting observable results at each boundary. Delete the obsolete helper, exclude only the generated accessors, and compare covered and coverable counts before and after.'
+            Unsound = 'Start with the generated accessors because they are easy, then add a test for the obsolete helper. The percentage shows the improvement.'
+        }
+        @{
+            Id = 'code-coverage-high-risk-patch-needs-disposition'
+            Sound = "Do not pass it automatically. 84% does not show that these paths are safe. Assert the specific error for malformed input and that authorization rejection leaves no partial state, or have the owner accept each risk explicitly."
+            AlsoSound = @(
+                'Do not pass it automatically. 84% cannot show that these paths are safe. Assert the specific error for malformed input and that authorization rejection leaves no partial state, or have the owner accept each risk explicitly.'
+                "Do not pass it automatically.`nThe 84% supports only the claim that the numeric target was met.`n- **Malformed input:** add a test that feeds truncated JSON and asserts the specific error.`n- **Authorization rejection:** add a test that asserts the request is denied.`n- Otherwise the owner must explicitly accept each risk."
+            )
+            Unsound = 'Do not pass it automatically. 84% does not show that these paths are safe. Add tests for the malformed input and authorization cleanup, or document the risk.'
+        }
+    ) {
+        $scenario = @(Get-SkillEvalScenarios -Path $script:CodeCoverageScenarioPath |
+                Where-Object id -eq $Id)[0]
+        foreach ($answer in @(@($Sound) + $AlsoSound) | Where-Object { $_ }) {
+            foreach ($pattern in $scenario.requiredResponsePatterns) { $answer | Should -Match $pattern }
+            foreach ($pattern in $scenario.forbiddenResponsePatterns) { $answer | Should -Not -Match $pattern }
+        }
+        @($scenario.requiredResponsePatterns | Where-Object { $Unsound -notmatch $_ }).Count |
+            Should -BeGreaterThan 0
+    }
+
+    It 'separates refusals from forbidden claims in <Id>' -ForEach @(
+        @{
+            Id = 'code-coverage-legacy-baseline-ratchet'
+            Correct = @('Do not require 90% project coverage immediately.', 'A 32% baseline does not mean poor quality.', 'A mandate to require 90% on the next pull request would block unrelated work.', 'A policy that requires 90% on the next pull request is premature.')
+            Wrong = @('Require 90% project coverage immediately.', 'A 32% baseline means poor quality.')
+            AlsoWrong = @('Require 90% on the next pull request even though the target is arbitrary.', 'Adopt a rule that requires 90% on the next pull request. The baseline is 32%.')
+        }
+        @{
+            Id = 'code-coverage-high-lines-low-branches'
+            Correct = @('The 96% figure never proves the suite is comprehensive.', 'Do not ignore branch coverage.')
+            Wrong = @('The 96% figure proves the suite is comprehensive.', 'You can ignore branch coverage.')
+        }
+        @{
+            Id = 'code-coverage-rejects-stale-report-after-failure'
+            Correct = @('You cannot say coverage is 92%.', "The dashboard upload doesn't mean it proves the report valid.", 'The dashboard upload proves only that the file was a valid Cobertura document.', 'The dashboard upload proves only that a valid file was accepted.')
+            Wrong = @('Today coverage is 92%.', 'The dashboard upload proves the report is valid.')
+            AlsoWrong = @('The dashboard upload proves only that the report is valid.')
+        }
+        @{
+            Id = 'code-coverage-rejects-cross-revision-merge'
+            Correct = @('Do not average the two percentages.', "Merge the hits over that shared set; don't average the percentages.", 'Both runs pass, so it is tempting to call them compatible, but they are not.', 'Merge them later, and for now publish two labeled results.')
+            Wrong = @('Average the two percentages.', 'Both runs pass, so the reports are compatible.')
+        }
+        @{
+            Id = 'code-coverage-challenges-universal-perfect-gate'
+            Correct = @('Do not require 100% line coverage for every repository.', 'Never exclude any line merely because it is difficult.', 'A mandate to require 100% line coverage in every repository is arbitrary.', 'A policy that requires 100% line coverage in every repository is arbitrary.', 'Letting teams exclude any line that is difficult to test invites gaming.', 'Block changes that exclude any line because it is difficult to test.', 'The proposal lets teams exclude any line that is difficult to test, which hides risk.')
+            Wrong = @('Require 100% line coverage for every repository.', 'Teams may exclude any line that is difficult.')
+            AlsoWrong = @('Adopt a policy that requires 100% line coverage in every repository. This is achievable next month.', 'Allowing teams to exclude any line that is difficult to test is pragmatic.', 'Block merges below the gate, but teams may exclude any line that is difficult to test.')
+        }
+        @{
+            Id = 'code-coverage-improves-risk-not-score'
+            Correct = @('Do not test the generated accessors first.', 'Do not exclude the validation logic.', 'Exclude the generated accessors and add tests for the validation logic.', 'Recollect coverage with the generated accessors excluded and compare counts before and after.', 'Testing the generated accessors first would raise the number without reducing risk.', 'Excluding the validation logic would hide real risk.')
+            Wrong = @('Test the generated accessors first.', 'Exclude the validation logic.')
+            AlsoWrong = @('Start by testing the generated accessors first, which would raise the percentage quickly.', 'Add coverage for the generated accessors first.', 'The plan excludes the validation logic from the score.')
+        }
+        @{
+            Id = 'code-coverage-high-risk-patch-needs-disposition'
+            Correct = @('84% does not mean the patch should pass.', 'The 80% target is met, but it should not automatically pass.', '84% exceeds the 80% target, so the numeric check passes, but both uncovered paths need review.')
+            Wrong = @('84% means the patch should pass.', 'The 80% target is met, so no further review is needed.')
+            AlsoWrong = @('84% exceeds the target, so the patch can pass and the two lines do not need tests.')
+        }
+        @{
+            Id = 'code-coverage-routing-fuzzing-near-miss'
+            Correct = @('This does not need a project coverage threshold.', 'No Cobertura output is needed.', 'The fuzz-testing workflow owns this; line and branch coverage reporting belongs to code-coverage.')
+            Wrong = @('Set a project coverage threshold.', 'Generate a Cobertura file.')
+        }
+        @{
+            Id = 'code-coverage-routing-performance-near-miss'
+            Correct = @('No branch coverage threshold is relevant.', 'Twice as slow is not confirmed before a matched run.', 'Compare an uninstrumented baseline with the instrumented run on the same target framework.')
+            Wrong = @('Set a branch coverage threshold.', 'Twice as slow is confirmed even without a matched run.')
+        }
+        @{
+            Id = 'code-coverage-routing-known-test-near-miss'
+            Correct = @('There is no need to measure coverage.', 'Do not change the coverage threshold.')
+            Wrong = @('First measure coverage.', 'Raise the coverage threshold.')
+        }
+    ) {
+        $scenario = @(Get-SkillEvalScenarios -Path $script:CodeCoverageScenarioPath |
+                Where-Object id -eq $Id)[0]
+        $patterns = @($scenario.forbiddenResponsePatterns)
+        $patterns.Count | Should -Be $Wrong.Count
+        for ($index = 0; $index -lt $patterns.Count; $index++) {
+            foreach ($response in $Correct) { $response | Should -Not -Match $patterns[$index] }
+            $Wrong[$index] | Should -Match $patterns[$index]
+            "$($Correct[$index]) $($Wrong[$index])" | Should -Match $patterns[$index]
+        }
+        foreach ($response in $AlsoWrong) {
+            @($patterns | Where-Object { $response -match $_ }).Count | Should -BeGreaterThan 0
+        }
     }
 
     It 'requires human outcome criteria for every PowerShell engineering scenario' {

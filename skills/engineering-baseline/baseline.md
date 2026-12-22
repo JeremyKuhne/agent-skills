@@ -113,9 +113,10 @@ literals.
   queue should not pay for an identical post-merge run. Why: Release codegen and
   timing differ from Debug; gate what ships without duplicating the same
   candidate.
-- **(core)** Code coverage collected and reported, with a gate on patch
-  coverage (new/changed lines). Why: a patch gate holds new code to a bar
-  without fighting noise in the whole-project number.
+- **(core) (deferred)** Code coverage collected and reported, with a gate on
+  patch coverage (new/changed lines). The code-coverage skill owns report
+  validity, target selection, and gap remediation. Why: a patch gate holds new
+  code to a bar without fighting noise in the whole-project number.
 - **(conditional: perf claim or hot path)** A perf project (for example
   BenchmarkDotNet) where a performance claim or hot path exists - a hot path is
   code on a measured critical path or tight loop (parsing, encoding, crypto,
