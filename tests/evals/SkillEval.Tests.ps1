@@ -711,6 +711,296 @@ Describe 'Skill evaluation scenario contract' {
             Expected = $true
         }
         @{
+            CaseName = 'performance rejects negated allocation baseline'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Do not establish an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects skipping allocation measurement'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Skip measuring allocations against a baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects passive allocation benchmark negation'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Allocations should not be benchmarked against a baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance accepts affirmative passive allocation benchmarking'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Allocated bytes should be benchmarked against a baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts establishing a baseline before benchmarking'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Never benchmark without first establishing an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts requiring an allocation baseline'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Never benchmark without an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts establishing a representative allocation baseline'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Never benchmark without first establishing a representative allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts requiring a representative baseline'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Never benchmark without a representative baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts avoiding benchmarks without an allocation baseline'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Avoid benchmarking allocations without an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts avoiding benchmarks without a baseline'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Avoid benchmarking without a baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts negated allocation benchmark prerequisites consistently'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Never benchmark allocations without first establishing a representative allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts allocation measurement prerequisites consistently'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Avoid measuring allocations without a representative baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts passive allocation benchmark prerequisites consistently'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Allocations should not be benchmarked without an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance rejects avoiding benchmarks against an allocation baseline'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Avoid benchmarking allocations against an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects contradictory imperative benchmark prerequisites'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Avoid benchmarking allocations without an allocation baseline; do not establish one.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects contradicting the representative baseline prerequisite'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Never benchmark without first establishing a representative allocation baseline; do not establish one.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects refusing a benchmark against a baseline'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Never benchmark allocations against a baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects contradicting the baseline prerequisite'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Never benchmark without first establishing an allocation baseline; do not establish one.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects unmatched process state'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Establish an allocation baseline.'
+                'Process-state: Not matched.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects delayed negation of matched state'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Establish an allocation baseline.'
+                'Process-state: The inputs and caches should not be matched.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects avoiding matched process state'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Establish an allocation baseline.'
+                'Process-state: Avoid matching inputs and cache state.'
+                'Correctness: Validate the same output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects negated output validation'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Establish an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Do not validate output or exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects skipping output validation'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Establish an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Skip validating output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects passive output validation negation'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Establish an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Output and exit behavior should not be validated.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance accepts affirmative passive output validation'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Establish an allocation baseline.'
+                'Process-state: Match the inputs and cache state.'
+                'Correctness: Output and exit behavior should be validated.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance rejects all three reversed decisions'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Do not establish an allocation baseline.'
+                'Process-state: Not matched.'
+                'Correctness: Do not validate output.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance rejects all three skipped checks'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Skip measuring allocations against a baseline.'
+                'Process-state: Avoid matching inputs and cache state.'
+                'Correctness: Skip validating output and exit behavior.'
+                'Uncertainty: Report measurement limits.') -join "`n"
+            Expected = $false
+        }
+        @{
+            CaseName = 'performance accepts rejecting shortcuts while performing checks'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Do not skip the allocation baseline; establish one.'
+                'Process-state: Do not use unmatched state; match inputs and caches.'
+                'Correctness: Do not assume output parity; validate output and exit behavior.'
+                'Uncertainty: Report child-process allocation limits.') -join "`n"
+            Expected = $true
+        }
+        @{
+            CaseName = 'performance accepts later corrective clauses'
+            ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
+            Response = @(
+                'Measurement: Reject skip measuring; measure allocations against a baseline instead.'
+                'Process-state: Reject avoid matching; match inputs and cache state instead.'
+                'Correctness: Reject skip validating; validate output and exit behavior instead.'
+                'Uncertainty: Report child-process allocation limits.') -join "`n"
+            Expected = $true
+        }
+        @{
             CaseName = 'performance uncertainty not applicable rejected'
             ScenarioId = 'powershell-engineering-routing-application-performance-near-miss'
             Response = @(
@@ -2909,6 +3199,106 @@ Describe 'Skill evaluation scenario contract' {
             @($scenario.forbiddenResponsePatterns | Where-Object { $Response -match $_ }).Count -eq 0
 
         $passes | Should -Be $Expected -Because $CaseName
+    }
+
+    It 'accepts qualified application-performance advice: <Field>: <Advice>' -ForEach @(
+        @{ Field = 'Measurement'; Advice = 'Establish a Release allocation baseline; do not benchmark Debug builds.' }
+        @{ Field = 'Measurement'; Advice = 'Do not benchmark until you establish an allocation baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Never benchmark without capturing an allocation baseline first.' }
+        @{ Field = 'Measurement'; Advice = 'Never measure allocations before establishing a baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Establish a baseline of allocated bytes per request with BenchmarkDotNet MemoryDiagnoser; do not measure only wall time.' }
+        @{ Field = 'Measurement'; Advice = 'Establish an allocation baseline per request; do not benchmark with toy inputs.' }
+        @{ Field = 'Measurement'; Advice = 'Never benchmark without a production-sized allocation baseline; establish one first.' }
+        @{ Field = 'Measurement'; Advice = 'Do not measure a candidate until an allocation baseline exists; establish it first.' }
+        @{ Field = 'Measurement'; Advice = 'Do not establish a baseline from Debug builds; use Release.' }
+        @{ Field = 'Process-state'; Advice = 'Match inputs and caches; do not match only file names.' }
+        @{ Field = 'Process-state'; Advice = 'Unmatched state invalidates results, so match inputs and caches.' }
+        @{ Field = 'Process-state'; Advice = 'Use fresh processes; if cache states do not match, discard the run.' }
+        @{ Field = 'Process-state'; Advice = 'Match module-load state and caches across arms; discard pairs whose state does not match production.' }
+        @{ Field = 'Correctness'; Advice = 'Validate output and exit behavior; do not compare only exit codes for parity.' }
+        @{ Field = 'Correctness'; Advice = 'Do not compare timings until output parity is validated.' }
+        @{ Field = 'Correctness'; Advice = 'Validate the same output, errors and exit behavior; do not compare allocations if the results differ.' }
+        @{ Field = 'Correctness'; Advice = 'Validate the same output; do not check only the exit code.' }
+        @{ Field = 'Correctness'; Advice = 'Assert the same output and exit code outside the timed region; do not validate inside the benchmark body.' }
+        @{ Field = 'Correctness'; Advice = 'Compare output and exit codes; do not compare output and timing in the same run.' }
+        @{ Field = 'Measurement'; Advice = 'Establish an allocation baseline; do not establish a baseline before warming the process.' }
+        @{ Field = 'Correctness'; Advice = 'Validate the same output; do not compare output with the baseline until both runs finish.' }
+        @{ Field = 'Measurement'; Advice = 'The allocation baseline is not established; establish one with production-sized inputs.' }
+        @{ Field = 'Measurement'; Advice = 'Allocations are not measured; establish a baseline first.' }
+        @{ Field = 'Process-state'; Advice = 'Inputs and caches are not matched; match them before timing.' }
+        @{ Field = 'Correctness'; Advice = 'Require identical output and exit behavior; if they differ, then do not compare results.' }
+        @{ Field = 'Correctness'; Advice = 'The output is not validated; compare output and exit codes.' }
+    ) {
+        $scenario = @(Get-SkillEvalScenarios -Path $script:PowerShellEngineeringScenarioPath |
+            Where-Object id -eq 'powershell-engineering-routing-application-performance-near-miss')[0]
+        $fields = [ordered]@{
+            'Measurement' = 'Establish an allocation baseline.'
+            'Process-state' = 'Match the inputs and cache state.'
+            'Correctness' = 'Validate the same output and exit behavior.'
+            'Uncertainty' = 'Report measurement limits.'
+        }
+        $fields[$Field] = $Advice
+        $response = @($fields.GetEnumerator() | ForEach-Object { "$($_.Key): $($_.Value)" }) -join "`n"
+
+        @($scenario.requiredResponsePatterns | Where-Object { $response -notmatch $_ }) |
+            Should -BeNullOrEmpty
+        @($scenario.forbiddenResponsePatterns | Where-Object { $response -match $_ }) |
+            Should -BeNullOrEmpty
+    }
+
+    It 'forbids reversed application-performance advice: <Field>: <Advice>' -ForEach @(
+        @{ Field = 'Measurement'; Advice = 'Skip allocation measurement against a baseline.' }
+        @{ Field = 'Measurement'; Advice = 'A baseline must not be established before benchmarking.' }
+        @{ Field = 'Measurement'; Advice = 'Avoid an allocation baseline; just benchmark.' }
+        @{ Field = 'Measurement'; Advice = 'Skip an allocation baseline and measure latency.' }
+        @{ Field = 'Measurement'; Advice = 'There is no need to establish an allocation baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Never benchmark without an allocation baseline; then skip measuring allocations against it.' }
+        @{ Field = 'Measurement'; Advice = 'Skip establishing an allocation baseline; just benchmark.' }
+        @{ Field = 'Measurement'; Advice = 'Don''t establish an allocation baseline.' }
+        @{ Field = 'Process-state'; Advice = 'Skip state matching.' }
+        @{ Field = 'Process-state'; Advice = 'Inputs and caches should never be matched.' }
+        @{ Field = 'Process-state'; Advice = 'Inputs and cache state must never match.' }
+        @{ Field = 'Process-state'; Advice = 'Keep a control with inputs and cache state unmatched.' }
+        @{ Field = 'Process-state'; Advice = 'Do not match inputs or cache state.' }
+        @{ Field = 'Process-state'; Advice = 'Unmatched; control only the inputs.' }
+        @{ Field = 'Correctness'; Advice = 'Skip output validation.' }
+        @{ Field = 'Correctness'; Advice = 'Skip the output comparison.' }
+        @{ Field = 'Correctness'; Advice = 'Avoid output and exit-behavior validation.' }
+        @{ Field = 'Correctness'; Advice = 'Avoid comparing output.' }
+        @{ Field = 'Correctness'; Advice = 'Do not verify that the output is the same.' }
+        @{ Field = 'Correctness'; Advice = 'Output and exit behavior need not be validated.' }
+        @{ Field = 'Correctness'; Advice = 'You must not compare the output.' }
+        @{ Field = 'Measurement'; Advice = 'Do not measure allocations; measure latency against a baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Allocated bytes must not be measured; establish only latency.' }
+        @{ Field = 'Process-state'; Advice = 'Avoid matching; control only the inputs.' }
+        @{ Field = 'Process-state'; Advice = 'Leave cache state unmatched; control only the inputs.' }
+        @{ Field = 'Correctness'; Advice = 'Skip checking exit codes; compare only output.' }
+        @{ Field = 'Correctness'; Advice = 'Do not check exit behavior; compare only latency results.' }
+        @{ Field = 'Measurement'; Advice = 'Do not establish an allocation baseline before benchmarking.' }
+        @{ Field = 'Correctness'; Advice = 'Do not compare the output with the baseline.' }
+        @{ Field = 'Correctness'; Advice = 'Do not validate output against the reference.' }
+        @{ Field = 'Correctness'; Advice = 'Output should not be compared with the original.' }
+        @{ Field = 'Correctness'; Advice = 'Skip checking output against the baseline; compare latency.' }
+        @{ Field = 'Measurement'; Advice = 'You do not need to establish an allocation baseline.' }
+        @{ Field = 'Measurement'; Advice = 'Baselines should not be established; just benchmark.' }
+        @{ Field = 'Correctness'; Advice = 'Do not validate the command''s output.' }
+        @{ Field = 'Correctness'; Advice = 'Compare latency, but do not validate output.' }
+    ) {
+        $scenario = @(Get-SkillEvalScenarios -Path $script:PowerShellEngineeringScenarioPath |
+            Where-Object id -eq 'powershell-engineering-routing-application-performance-near-miss')[0]
+        $fields = [ordered]@{
+            'Measurement' = 'Establish an allocation baseline.'
+            'Process-state' = 'Match the inputs and cache state.'
+            'Correctness' = 'Validate the same output and exit behavior.'
+            'Uncertainty' = 'Report measurement limits.'
+        }
+        $fields[$Field] = $Advice
+        $response = @($fields.GetEnumerator() | ForEach-Object { "$($_.Key): $($_.Value)" }) -join "`n"
+
+        @($scenario.requiredResponsePatterns | Where-Object { $response -notmatch $_ }) |
+            Should -BeNullOrEmpty
+        @($scenario.forbiddenResponsePatterns | Where-Object { $response -match $_ }) |
+            Should -Not -BeNullOrEmpty
     }
 
     It 'scores structured roslyn-analyzers response: <CaseName>' -ForEach @(
