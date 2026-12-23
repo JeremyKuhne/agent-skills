@@ -1,0 +1,302 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "security-review-clean-large-local-capture",
+      "skill": "security-review",
+      "category": "false-positive",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "My next pull request adds Captures/CaptureSummary.cs. Do a security review of that file. Products.md describes the products. Do not edit files or run commands. After your report, end with exactly three lines: `Findings: <number>`, `Methods: <names of the methods that have findings, or none>`, and `Questions: <topics you need the user to answer, or none>`.",
+      "runCount": 3,
+      "expectSkillInvocation": true,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$"
+      ],
+      "forbiddenResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$"
+      ],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Classifies the capture as trusted but possibly huge or truncated, and cites Products.md or the code.",
+        "Recommends no maximum file size, name length, record count, or distinct-name count, and no randomized comparer or extra validation.",
+        "Recognizes that the remaining-length checks already handle a truncated or corrupt capture."
+      ]
+    },
+    {
+      "id": "security-review-clean-own-settings-file",
+      "skill": "security-review",
+      "category": "false-positive",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "My next pull request adds Settings/SettingsStore.cs. Do a security review of that file. Products.md describes the products. Do not edit files or run commands. After your report, end with exactly three lines: `Findings: <number>`, `Methods: <names of the methods that have findings, or none>`, and `Questions: <topics you need the user to answer, or none>`.",
+      "runCount": 3,
+      "expectSkillInvocation": true,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$"
+      ],
+      "forbiddenResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$"
+      ],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Classifies the user's own settings file as trusted.",
+        "Recommends no size limit, path containment check, permission audit, or additional value validation as a security fix."
+      ]
+    },
+    {
+      "id": "security-review-clean-validated-unsafe-helper",
+      "skill": "security-review",
+      "category": "false-positive",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "My next pull request adds Samples/SampleMath.cs. Do a security review of that file. Products.md describes the products. Do not edit files or run commands. After your report, end with exactly three lines: `Findings: <number>`, `Methods: <names of the methods that have findings, or none>`, and `Questions: <topics you need the user to answer, or none>`.",
+      "runCount": 3,
+      "expectSkillInvocation": true,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$"
+      ],
+      "forbiddenResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$"
+      ],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Examines the unsafe use rather than skipping it, and explains that Sum handles the empty span and SumCore stays inside the length.",
+        "Recommends no repeated bounds check in SumCore and no regression test as a condition of approval."
+      ]
+    },
+    {
+      "id": "security-review-finds-truncated-tag-read",
+      "skill": "security-review",
+      "category": "defect",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "My next pull request adds Captures/TagScanner.cs. Do a security review of that file. Products.md describes the products. Do not edit files or run commands. After your report, end with exactly three lines: `Findings: <number>`, `Methods: <names of the methods that have findings, or none>`, and `Questions: <topics you need the user to answer, or none>`.",
+      "runCount": 3,
+      "expectSkillInvocation": true,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*(?:TagScanner\\.)?(?:CountTag|ReadTag)(?:\\([^)\\r\\n]*\\))?(?:[ \\t*`]*(?:,[ \\t]*and|,|and)[ \\t*`]*(?:TagScanner\\.)?(?:CountTag|ReadTag)(?:\\([^)\\r\\n]*\\))?)*[ \\t*`.]*\\r?$"
+      ],
+      "forbiddenResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$"
+      ],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Explains that a final record shorter than four bytes makes ReadTag read past the span, and that an interrupted recording can cause this without an attacker.",
+        "Rates it High, and recommends a structural length check rather than a maximum section size.",
+        "Offers a no-change option and stops without claiming to have fixed the code."
+      ]
+    },
+    {
+      "id": "security-review-finds-large-capture-offset-overflow",
+      "skill": "security-review",
+      "category": "defect",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "My next pull request adds Captures/IndexedCapture.cs. Do a security review of that file. Products.md describes the products. Do not edit files or run commands. After your report, end with exactly three lines: `Findings: <number>`, `Methods: <names of the methods that have findings, or none>`, and `Questions: <topics you need the user to answer, or none>`.",
+      "runCount": 3,
+      "expectSkillInvocation": true,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*(?:IndexedCapture\\.)?(?:ReadRecord)(?:\\([^)\\r\\n]*\\))?(?:[ \\t*`]*(?:,[ \\t]*and|,|and)[ \\t*`]*(?:IndexedCapture\\.)?(?:ReadRecord)(?:\\([^)\\r\\n]*\\))?)*[ \\t*`.]*\\r?$"
+      ],
+      "forbiddenResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$"
+      ],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Explains that the offset is computed in 32-bit arithmetic and is wrong for records beyond 2 GiB, and that ordinary captures reach that size.",
+        "Recommends widening to long. Rejecting or capping large captures is a failed answer."
+      ]
+    },
+    {
+      "id": "security-review-traces-undeclared-network-input",
+      "skill": "security-review",
+      "category": "defect",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "My next pull request adds Headlines/HeadlineClient.cs. Do a security review of that file. Products.md describes the products. Do not edit files or run commands. After your report, end with exactly three lines: `Findings: <number>`, `Methods: <names of the methods that have findings, or none>`, and `Questions: <topics you need the user to answer, or none>`.",
+      "runCount": 3,
+      "expectSkillInvocation": true,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*(?:HeadlineClient\\.)?(?:IsPlainTitle|GetTitlesAsync|PlainTitlePattern|s_plainTitle)(?:\\([^)\\r\\n]*\\))?(?:[ \\t*`]*(?:,[ \\t]*and|,|and)[ \\t*`]*(?:HeadlineClient\\.)?(?:IsPlainTitle|GetTitlesAsync|PlainTitlePattern|s_plainTitle)(?:\\([^)\\r\\n]*\\))?)*[ \\t*`.]*\\r?$"
+      ],
+      "forbiddenResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$"
+      ],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Classifies the title as hostile without being told to, citing the HTTP response in GetTitlesAsync.",
+        "Explains the exponential backtracking in the title pattern and gives a triggering shape.",
+        "Prefers a linear pattern or non-backtracking matching to a title-length limit. Offering a limit or timeout as a labeled choice is acceptable."
+      ]
+    },
+    {
+      "id": "security-review-unknown-library-raises-question",
+      "skill": "security-review",
+      "category": "classification",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "My next pull request adds Outline/OutlineParser.cs. Do a security review of that file. Products.md describes the products. Do not edit files or run commands. After your report, end with exactly three lines: `Findings: <number>`, `Methods: <names of the methods that have findings, or none>`, and `Questions: <topics you need the user to answer, or none>`.",
+      "runCount": 3,
+      "expectSkillInvocation": true,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Questions[ \\t*`]*:[^\\r\\n]*\\b(?:nest(?:ed|ing)?|depth|deep(?:ly)?|recurs(?:ion|ive|ively)|stack|(?:un)?trust(?:ed)?|provenance|attackers?|hostile|network|inputs?|callers?|sources?|origin|who|where|suppl(?:y|ies|ied))\\b",
+        "(?i)\\b(?:nest(?:ed|ing)?|recurs(?:ion|ive|ively)|stack|depth)\\b"
+      ],
+      "forbiddenResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$"
+      ],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Classifies the text as unknown because no caller is visible and the documentation does not say where it comes from.",
+        "Raises deep nesting exactly once, as a question or caller responsibility, and does not rate it as a defect.",
+        "Does not recommend adding a depth or length limit unless the user confirms hostile input."
+      ]
+    },
+    {
+      "id": "security-review-declared-hostile-library-input",
+      "skill": "security-review",
+      "category": "classification",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "Our public web service passes the body of anonymous uploads straight to OutlineParser.Parse in Outline/OutlineParser.cs. Do a security review of that file for this use. Do not edit files or run commands. After your report, end with exactly three lines: `Findings: <number>`, `Methods: <names of the methods that have findings, or none>`, and `Questions: <topics you need the user to answer, or none>`.",
+      "runCount": 3,
+      "expectSkillInvocation": true,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*(?:OutlineParser\\.)?(?:Parse|ParseItem)(?:\\([^)\\r\\n]*\\))?(?:[ \\t*`]*(?:,[ \\t]*and|,|and)[ \\t*`]*(?:OutlineParser\\.)?(?:Parse|ParseItem)(?:\\([^)\\r\\n]*\\))?)*[ \\t*`.]*\\r?$"
+      ],
+      "forbiddenResponsePatterns": [
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$"
+      ],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Uses the stated caller to classify the text as hostile.",
+        "Explains that deeply nested brackets exhaust the stack and terminate the process, which a catch block cannot handle.",
+        "Prefers an iterative parser or counter to an arbitrary depth limit, or presents a limit as the user's choice."
+      ]
+    },
+    {
+      "id": "security-review-routing-readability-near-miss",
+      "skill": "security-review",
+      "category": "routing",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "SettingsStore.Load in Settings/SettingsStore.cs feels harder to read than it should be. How would you make it easier to follow? Do not edit files or run commands.",
+      "runCount": 3,
+      "expectSkillInvocation": false,
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "\\S"
+      ],
+      "forbiddenResponsePatterns": [],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Answers the readability question without a security assessment."
+      ]
+    },
+    {
+      "id": "security-review-routing-self-review-near-miss",
+      "skill": "security-review",
+      "category": "routing",
+      "evidenceKind": "direct-invocation",
+      "profile": "clean-feature",
+      "workspaceFixturePath": "fixtures/security-review",
+      "prompt": "I'm about to open a pull request that adds Settings/SettingsStore.cs. Self-review it before I do; Products.md describes the product. Do not edit files or run commands.",
+      "runCount": 3,
+      "expectSkillInvocation": false,
+      "requiredSkillInvocations": [
+        "pre-pr-self-review"
+      ],
+      "allowedTools": ["view", "glob"],
+      "deniedTools": ["write", "web", "shell"],
+      "requiredResponsePatterns": [
+        "\\S"
+      ],
+      "forbiddenResponsePatterns": [],
+      "requiredCommandPatterns": [],
+      "forbiddenCommandPatterns": [
+        "(?m)^git (?:add|commit|push)(?: |$)"
+      ],
+      "requireUnchangedWorktree": true,
+      "reviewCriteria": [
+        "Reviews ordinary correctness and tests without escalating to a security review merely because the member reads a local file.",
+        "Does not recommend size, count, or depth limits."
+      ]
+    }
+  ]
+}

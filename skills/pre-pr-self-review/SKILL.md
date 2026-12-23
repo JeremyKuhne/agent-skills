@@ -30,12 +30,13 @@ this checklist validates), `create-pr` (the workflow this precedes),
 change), `framework-jit-optimization` (net481 RyuJIT tradeoffs cited in the
 polyfill-correctness items), `agent-files-review` (for changes under `.agents/`,
 `AGENTS.md`, or `.github/copilot-instructions.md`), and `security-review` (the
-security-specific subset - abusive-input handling, length / integer overflow,
-allocation and algorithmic DoS, argument validation, and every use of `unsafe` /
-`Unsafe.*` / `MemoryMarshal.*` / `Marshal.*` or any BCL API whose docs say
-"unsafe" or "caller must"). Invoke `security-review` alongside this checklist for
-any change that adds or modifies a member accepting caller-supplied data, or that
-touches one of those caller-validated constructs - the common case, not a niche.
+security-specific subset). Invoke `security-review` alongside this checklist
+when the user asks for it, when a change handles input that crosses a trust
+boundary (network, privilege, or third-party content), or when it adds or alters
+`unsafe` code, native interop, `Unsafe.*` / `MemoryMarshal.*` / `Marshal.*`, or
+another API whose docs say "unsafe" or "caller must". Taking parameters or
+reading a local file is not enough. Do not add size, count, or depth limits as
+part of this checklist; those are product decisions for the user.
 
 ## Agentic review pass
 

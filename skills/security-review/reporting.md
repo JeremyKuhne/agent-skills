@@ -1,62 +1,52 @@
-# Review procedure and reporting
+# Reporting
 
 Detail for the [security-review](SKILL.md) skill.
 
-## Review procedure
+## Format
 
-1. **Inventory.** `git status --short` and read every new/modified
-   file. Tag each member that takes external input or uses a
-   caller-validated API.
-2. **Walk each tagged member through the tiered categories** in
-   [checklist.md](checklist.md). The test you'd write to prove it's
-   fine is the deliverable.
-3. **Place tests in `<TypeName>.Security.cs` partial-class files**
-   beside the production type. Create one if it doesn't exist.
-4. **Add safe-property tests now (principle 1); commit failing /
-   wrong-output tests only with the fix.**
-5. **If a test fails against current code, stop and report.** Don't
-   patch without surfacing first.
-6. **Run tests on every TFM.** Timing bounds and allocation behavior
-   differ across BCL versions.
-
-## Options report format
-
-When the report contains any finding that requires a production-code
-change: output the report and **end your turn**. Don't produce the
-patch, don't produce a failing test, don't run further tool calls
-beyond what's needed to classify the finding. Resume only after the
-user replies with an approval verb (`go`, `apply Option A`, `fix it`,
-or similar). Passing safe-property tests (principle 1) may be added
-on the same turn; they don't change production behavior.
+Lead with the verdict. Leave out empty sections, and do not list categories that
+turned up nothing.
 
 ```text
-### Finding #N -- <one-line summary>
+<No findings. | N findings: highest severity first.>
 
-<which file(s), which lines, what the failure mode is>
-**Severity:** High / Medium / Low (per rubric)
+Inputs reviewed
+- <input>: hostile / trusted / unknown (<evidence or declared source>)
 
-**Option A -- <approach>**
-- <change shape, ~LoC>
-- Pro: ...
-- Con: ...
+Finding 1: <one-line summary>
+Severity: High / Medium / Low
+Path and trigger: <file:line evidence and the concrete failing input>
+Consequence: <what goes wrong>
 
-**Option B -- ...**
+Options
+- No change: <what stays exposed, and to whom>
+- <approach>: <change, and its cost to legitimate use>
 
-**My recommendation:** <one of the above, with rationale.>
+Recommendation: <one option and why>
+
+Questions
+- <an unknown input or unverified path, and how the answer changes the result>
+
+Outside the threat model
+- <concern>: <one line on why it does not apply>
 ```
 
-Low-severity findings can be deferred entirely; Medium/High deferrals
-need an explicit reason in the PR body.
+- Always include **No change**, and recommend it when the fix costs more than
+  the failure.
+- Say so when an option adds a quota, rejects input accepted today, changes a
+  public API, or adds work to a hot path.
+- List a concern outside the threat model only if a reader would otherwise
+  wonder about it. One line each.
+- If you could not verify a finding's path or trigger, present it as a question.
 
-## Don'ts
+## Approval boundary
 
-- **Don't patch production code without surfacing the finding first.**
-- **Don't pin observable wrong output in a test.** That locks the bug
-  in. Either ship the corrected-behavior test *alongside* the fix, or
-  skip the test until the fix lands. Safe-property tests (principle 1)
-  are not this case.
-- **Don't claim "safe by construction" without a regression test.**
-  The safe property is invisible to a future refactor.
-- **Don't assume `internal` / `InternalsVisibleTo` members are out of
-  scope.** Tests reach them; refactors promote them. Audit them on
-  the same basis as `public`.
+After the report, **end your turn**. Change production code only for a fix the
+user has already requested or approves in reply.
+
+- Approval covers the named finding and option. It does not extend to other
+  findings, similar code elsewhere, or extra validation noticed along the way.
+- Keep an approved fix to the smallest change that removes the failure, with a
+  focused regression test where [principles.md](principles.md) calls for one.
+- Run the relevant tests on every supported target whose behavior could differ.
+- If the fix turns out to need a quota or a broader change, stop and ask again.

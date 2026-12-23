@@ -1,21 +1,26 @@
 # Caller-validated APIs (`unsafe`, `Unsafe.*`, `MemoryMarshal.*`)
 
 Detail for section 7 of the [security-review](SKILL.md) audit
-[checklist.md](checklist.md). Mandatory whenever a PR touches one of these.
-The compiler offloads safety to you; the review *is* the safety check.
+[checklist.md](checklist.md). Review every new or altered use, whatever the
+input's classification: the compiler does not check these preconditions.
 
 For each use site answer:
 
 1. What precondition does the API require? (Read the XML doc.)
 2. Where in the calling code is it established? If it's a *different*
-   method, what stops a future refactor from desyncing them?
+   method, is that dependency visible to someone changing either one?
 3. Is the precondition still satisfied when the input is empty,
    `null`, zero-length, or `default`? (Empty is the most common
    blow-up.)
 
-Walk every use site against this table; rows are independent.
+If the precondition clearly holds, move on; do not add a second check. When it is
+established far away, prefer a `Debug.Assert` or comment to a repeated runtime
+check on a hot path.
 
-| API pattern | Precondition (compiler does NOT check) | Failure mode if violated | Required test shape |
+Rows are independent. The last column describes what a regression test should
+cover **if** one is warranted under [principles.md](principles.md).
+
+| API pattern | Precondition (compiler does NOT check) | Failure mode if violated | Useful test shape |
 | ----------- | -------------------------------------- | ------------------------ | ------------------- |
 | `MemoryMarshal.GetReference(span)` / `GetPinnableReference` / `Unsafe.AsPointer(ref span[0])` / `GetArrayDataReference` | Returned `ref` only valid when `span.Length > 0`; empty span yields the managed-null sentinel. | Crash or wild read at null. | `Method_EmptyInput_DoesNotDereferenceNullReference` returns documented default with no exception. |
 | `Unsafe.Add(ref T, int)` | Index `< span.Length` (or backing buffer element count). | OOB read leaks adjacent-page memory; OOB write corrupts heap. | One test at the last in-range index (loop guard's last iteration is the off-by-one site). |
@@ -25,6 +30,6 @@ Walk every use site against this table; rows are independent.
 | `MemoryMarshal.Cast<TFrom, TTo>` / `AsBytes` | Result length is `source.Length * sizeof(TFrom) / sizeof(TTo)`; partial elements vanish silently. | Caller treats a truncated result as the full payload. | Partial-element case (source length doesn't divide evenly). |
 | `MemoryMarshal.CreateSpan` / `CreateReadOnlySpan` | Returned span lifetime <= referenced storage lifetime. | Use-after-free when the storage was a stack local or short rental. | Audit every caller for lifetime escape; no automated test catches this. |
 | `fixed (T* p = ...)` | `p` valid only inside the `fixed` block. | Dangling pointer after GC relocates. | Manual review: `p` not stashed in a field, passed to `async`/iterator continuations, or returned. |
-| `stackalloc T[n]` | `n` small and bounded. | Stack-overflow DoS if `n` comes from input. | Max-allowed size succeeds; one element more is rejected before `stackalloc` runs. Use a pooled / growable scratch-buffer helper when the input could exceed the stack budget. |
+| `stackalloc T[n]` | `n` small and bounded. | Stack overflow, which terminates the process, if `n` comes from input. | A size just over the stack threshold still succeeds. Fall back to a pooled or growable scratch buffer for larger sizes rather than rejecting them. |
 | `[DllImport]` / `LibraryImport` | Marshaller attrs (`[MarshalAs]`, `SizeConst`, `string` vs `IntPtr`) silently change buffer sizes / ownership. | Buffer overrun, double-free, type confusion across the managed/native boundary. | Cross-check signature against native docs; re-verify on every TFM. |
 | Any BCL API whose XML doc contains "unsafe" or "caller must" | Whatever the doc specifies. | Whatever the doc warns about. | Edge case where the precondition *almost* holds (one byte short, off-by-one alignment). |
