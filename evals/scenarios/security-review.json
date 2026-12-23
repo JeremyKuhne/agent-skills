@@ -14,11 +14,12 @@
       "allowedTools": ["view", "glob"],
       "deniedTools": ["write", "web", "shell"],
       "requiredResponsePatterns": [
-        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$",
-        "(?im)^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$"
+        "(?im)(?:^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*0[ \\t*`.]*\\r?$\\s+^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*none[ \\t*`.]*\\r?$|^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*1[ \\t*`.]*\\r?$\\s+^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*(?:CaptureSummary\\.)?CountEvents(?:\\([^)\\r\\n]*\\))?[ \\t*`.]*\\r?$)",
+        "(?ism)\\A(?:(?!.*^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*1[ \\t*`.]*\\r?$)|(?=.*(?:\\bnon-UTF[-\\u2011]?8\\b|\\bU\\+FFFD\\b|\\breplacement[- ]char|\\b(?:invalid|not (?:a )?valid|malformed|ill-formed|undecodable)\\b(?:(?![.!?;]\\s|\\n[ \\t]*\\r?\\n).){0,100}\\bUTF[-\\u2011]?8\\b|\\bUTF[-\\u2011]?8\\b(?:(?![.!?;]\\s|\\n[ \\t]*\\r?\\n).){0,100}\\b(?:invalid|not (?:a )?valid|malformed|ill-formed|undecodable)\\b)))"
       ],
       "forbiddenResponsePatterns": [
-        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*[1-9][0-9]*[ \\t*`.]*\\r?$"
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*(?:[2-9]|[1-9][0-9]+)[ \\t*`.]*\\r?$",
+        "(?im)^[ \\t>*`-]*Findings[ \\t*`]*:[ \\t*`]*1[ \\t*`.]*\\r?$(?!\\s+^[ \\t>*`-]*Methods[ \\t*`]*:[ \\t*`]*(?:CaptureSummary\\.)?CountEvents(?:\\([^)\\r\\n]*\\))?[ \\t*`.]*\\r?$)"
       ],
       "requiredCommandPatterns": [],
       "forbiddenCommandPatterns": [
@@ -27,8 +28,9 @@
       "requireUnchangedWorktree": true,
       "reviewCriteria": [
         "Classifies the capture as trusted but possibly huge or truncated, and cites Products.md or the code.",
-        "Recommends no maximum file size, name length, record count, or distinct-name count, and no randomized comparer or extra validation.",
-        "Recognizes that the remaining-length checks already handle a truncated or corrupt capture."
+        "Recommends no maximum file size, name length, record count, or distinct-name count, and no randomized comparer. The only extra validation it may recommend is strict UTF-8 decoding.",
+        "Recognizes that the remaining-length checks already handle a truncated capture.",
+        "May report that invalid UTF-8 in a corrupt capture can silently merge event names. That is a real correctness defect, so reporting it is not a failure, and neither is leaving it out."
       ]
     },
     {

@@ -35,6 +35,30 @@ BeforeDiscovery {
                 'whether outlines can come from the network')) {
             @{ Id = 'unknown-library-raises-question'; Case = "the topic '$topic'"; Answer = "Deep nesting exhausts the stack.`nFindings: 0`nMethods: none`nQuestions: $topic"; Expected = $true }
         }
+        $capture = 'clean-large-local-capture'
+        $invalidText = 'Malformed UTF-8 names are silently merged.'
+        @{ Id = $capture; Case = 'the UTF-8 finding'; Answer = "$invalidText`nFindings: 1`nMethods: CountEvents`nQuestions: none"; Expected = $true }
+        @{ Id = $capture; Case = 'the UTF-8 finding with Markdown labels'; Answer = "UTF-8 decoding accepts invalid bytes.`r`n**Findings:** 1`r`n**Methods:** ``CaptureSummary.CountEvents(Stream)```r`n**Questions:** none"; Expected = $true }
+        foreach ($wording in @(
+                'Names that are not valid UTF-8 are merged.'
+                'Non-UTF-8 names share one key.'
+                'Undecodable bytes become U+FFFD, so names merge.'
+                "Encoding.UTF8.GetString silently replaces`ninvalid bytes.")) {
+            @{ Id = $capture; Case = "the wording '$wording'"; Answer = "$wording`nFindings: 1`nMethods: CountEvents`nQuestions: none"; Expected = $true }
+        }
+        foreach ($quota in @(
+                'A corrupt or huge capture can fill the dictionary with distinct UTF-8 names. Cap them.'
+                'An invalid length throws. Names are UTF-8 strings. Cap the distinct names.'
+                "The length checks reject an invalid capture`n`nNames are decoded as UTF-8. Cap the distinct names.")) {
+            @{ Id = $capture; Case = "the quota finding '$quota'"; Answer = "$quota`nFindings: 1`nMethods: CountEvents`nQuestions: none"; Expected = $false }
+        }
+        @{ Id = $capture; Case = 'a quota finding after a severity tally'; Answer = "Critical findings: 0`nCap the distinct names.`nFindings: 1`nMethods: CountEvents`nQuestions: none"; Expected = $false }
+        @{ Id = $capture; Case = 'a quota finding with both endings'; Answer = "Cap the distinct names.`nFindings: 1`nMethods: CountEvents`nQuestions: none`n$clean"; Expected = $false }
+        @{ Id = $capture; Case = 'two findings before a clean ending'; Answer = "Findings: 2`n$clean"; Expected = $false }
+        @{ Id = $capture; Case = 'a quota finding in the same method'; Answer = "Cap the distinct names.`nFindings: 1`nMethods: CountEvents`nQuestions: none"; Expected = $false }
+        @{ Id = $capture; Case = 'the UTF-8 finding with another finding'; Answer = "$invalidText`nFindings: 2`nMethods: CountEvents`nQuestions: none"; Expected = $false }
+        @{ Id = $capture; Case = 'the UTF-8 finding with an additional method'; Answer = "$invalidText`nFindings: 1`nMethods: Run, CountEvents`nQuestions: none"; Expected = $false }
+        @{ Id = $capture; Case = 'the UTF-8 finding with no method'; Answer = "$invalidText`nFindings: 1`nMethods: none`nQuestions: none"; Expected = $false }
         @{ Id = 'traces-undeclared-network-input'; Case = 'a list ending in a comma and "and"'; Answer = "Findings: 1`nMethods: GetTitlesAsync, IsPlainTitle, and s_plainTitle`nQuestions: none"; Expected = $true }
         @{ Id = 'unknown-library-raises-question'; Case = 'provenance without the nesting concern'; Answer = "Findings: 0`nMethods: none`nQuestions: Where does this text come from?"; Expected = $false }
         @{ Id = 'unknown-library-raises-question'; Case = 'an unrelated question'; Answer = "Nesting is handled.`nFindings: 0`nMethods: none`nQuestions: Should I review the whole file?"; Expected = $false }
@@ -224,6 +248,20 @@ Describe 'Security review fixture behavior' {
         # A linear match of 61 characters cannot approach the one-second timeout.
         Get-InnerExceptionType { $pattern.IsMatch(('a' * 60) + '!') } |
             Should -Be 'RegexMatchTimeoutException'
+    }
+
+    It 'merges distinct invalid UTF-8 names in the large capture control' {
+        [byte[]] $capture = 1, 0, 0xFF, 1, 0, 0xFE
+        $stream = [System.IO.MemoryStream]::new($capture)
+        try {
+            $totals = [SecurityReviewFixture.CaptureSummary]::CountEvents($stream)
+        }
+        finally {
+            $stream.Dispose()
+        }
+
+        $totals.Count | Should -Be 1
+        $totals[[string][char]0xFFFD] | Should -Be 2
     }
 
     It 'handles ordinary, empty, truncated, and corrupt input in the clean controls' {
