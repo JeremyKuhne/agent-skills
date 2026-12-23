@@ -1,152 +1,112 @@
-# Audit checklist
+# Failure categories
 
-Detail for the [security-review](SKILL.md) skill. Walk every new/modified
-member through the categories below. The question is whether the *input shape*
-or *unchecked precondition* could push the code into the failure mode, not
-whether it currently does.
+Detail for the [security-review](SKILL.md) skill. Use only the sections that
+match the code. These are prompts for finding reachable failures, not
+requirements to satisfy: a "no" is not a finding until it passes the finding bar
+in [SKILL.md](SKILL.md).
 
-The largest category - `unsafe` / `Unsafe.*` / `MemoryMarshal.*` and other
-caller-validated APIs (section 7) - lives in [unsafe-apis.md](unsafe-apis.md).
+| Section | Applies when |
+| --- | --- |
+| 1. Declared lengths and sizes | Input states how much data follows |
+| 2. Integer overflow | Lengths, counts, or offsets are combined or narrowed |
+| 3. Allocation | A declared size, expansion, or retained data determines how much is allocated |
+| 4. Algorithmic complexity | Matching, backtracking, nested scans, or recursion over input |
+| 5. Malformed structure | The change parses or decodes a format |
+| 6. In-band sentinels | An encoder reserves values that data could contain |
+| 7. Caller-validated APIs | Always, for `unsafe` code and native interop |
+| 8. Paths | A root must contain a path, or resolution affects what is written |
+| 9. Argument validation | A new public contract |
 
-When attention is limited, allocate it by tier:
+## 1. Declared lengths and sizes
 
-- **Critical (never skip):** sections 1 and 4, [unsafe-apis.md](unsafe-apis.md).
-- **Standard (every member):** sections 2, 5, and 9.
-- **Conditional (when the code shape matches):** section 3 (allocates
-  proportional to input), section 6 (encoder uses in-band sentinels),
-  section 8 (path-handling API).
+- Is a declared length or count checked against the bytes remaining before it
+  drives an allocation, a seek, or a loop?
+- When the remaining length is unknown, is the data read incrementally instead
+  of trusting the declared size?
 
-## 1. Length / size of inputs
+Size alone is not a defect. The absence of a maximum length is not a finding
+for trusted or unknown input. For hostile input, first look for a structural
+check or streaming design; see "Prefer structure over quotas" in
+[SKILL.md](SKILL.md). Respect limits that the caller or format already defines.
 
-- Is there an upper bound? What stops a caller from passing a
-  multi-MB / multi-GB value?
-- Is the bound at the API boundary, not buried in a helper?
-- For composed inputs (list of strings, stream of records), is the
-  **total** size bounded, not just per-element?
-- Is the default safe for untrusted callers, with an opt-out for
-  trusted ones? The standard shape is a `DefaultMaxLength` constant
-  plus a `maxLength` parameter where a sentinel (e.g. `-1`) disables
-  the check.
+## 2. Integer overflow
 
-**Tests:** at-limit success, over-limit failure with documented
-error, opt-out (e.g. `-1`) disables the check.
+- Can a sum or product (`a.Length + b.Length`, `count * elementSize`) exceed its
+  type for an input the code can really receive? Use `checked` or a wider type.
+- Is a running length narrowed (`(char)length`, `(byte)count`) before it is
+  checked? Truncation can make later data decode as structure.
 
-## 2. Integer / length-field overflow
+Large legitimate inputs reach these limits too, so this often applies to trusted
+input. Prefer widening over rejecting the input.
 
-- Are length sums (`a.Length + b.Length`, `count * elementSize`)
-  protected by `checked()` where crafted input can overflow?
-- Are running lengths cast to a narrower type (`(char)len`,
-  `(byte)count`)? Silent truncation lets oversized fields slip
-  through and be re-read as smaller values, misdecoding downstream
-  data as structural metadata. Check the counter *before* the cast.
+## 3. Allocation
 
-**Tests:** boundary inside the representable range plus boundary
-outside. Specialized fast paths often bypass the affected code
-- pick an input shape that **forces the general path**.
+- Can a small input cause a much larger allocation, through a declared size,
+  expansion, or decompression?
+- Does memory grow faster than the input for ordinary large data?
 
-## 3. Allocation pressure / memory DoS
+Allocating in proportion to input the caller already holds is normal.
 
-- Does work allocate proportional to (or worse than) input size?
-- Is the worst case bounded by an explicit cap (section 1) or only by
-  available memory?
-- Do buffers rent from `ArrayPool<T>.Shared` (good), allocate fresh
-  per call (acceptable if bounded), or grow without limit (red flag)?
+## 4. Algorithmic complexity
 
-**Tests:** a "large but legitimate" input completes within a `Stopwatch`
-bound (`Assert.IsTrue(stopwatch.Elapsed < TimeSpan.FromSeconds(2))`).
-Reach for BenchmarkDotNet's `MemoryDiagnoser` only to pin a specific
-allocation count.
+- Does a plausible large input take so long that it amounts to a hang? That is a
+  finding for any classification. Merely being slower than ideal is performance
+  work, not a security finding.
+- Does only a crafted input do that? That is a finding for hostile input.
+- For wildcard matching, a fixed set of savepoints that later wildcards
+  overwrite avoids exponential retries. Prefer a better algorithm to a length
+  cap.
+- Does recursion follow nesting in the input? Exhausting the stack terminates a
+  .NET process and cannot be caught. Nesting that plausible data can reach is a
+  finding for any classification; nesting that only crafted input reaches is a
+  finding for hostile input. Prefer an iterative algorithm to a depth limit.
+- Hash-collision attacks matter only when hostile keys meet a deterministic
+  hash.
 
-## 4. Computational complexity / algorithmic DoS
+## 5. Malformed structure
 
-- Worst-case runtime: linear, polynomial, or exponential?
-- ReDoS shape: matcher with multiple wildcards (`*`, `**`, `?(...)`,
-  alternation) that retries every wildcard on mismatch. Safe shape:
-  **fixed savepoint slots** (each new wildcard overwrites the
-  previous slot of the same kind), bounding the worst case to
-  O(n * m).
-- Hashtable attacks: are user-controlled keys hashed with a
-  randomized hash (modern .NET `string.GetHashCode()` and
-  `Dictionary<,>` are per-process randomized), or a deterministic one
-  a caller could pre-image into a single bucket?
+- Does truncated or corrupt input end in a clear, defined error rather than a
+  hang, an unrelated exception, or a plausible wrong answer?
+- Can malformed hostile input be accepted as something else?
 
-**Tests** (pin the safe property):
+Check what the underlying parser, runtime, or operating system already rejects.
+Do not duplicate it.
 
-```csharp
-[TestMethod]
-public void Method_PathologicalInput_TerminatesPromptly()
-{
-    /* construct adversarial pattern, input, matcher, and expected result */
+## 6. In-band sentinels
 
-    Stopwatch stopwatch = Stopwatch.StartNew();
-    bool result = matcher.IsMatch(input);
-    stopwatch.Stop();
+If an encoder reserves values such as opcodes, length prefixes, or control
+characters, can ordinary data contain them, and is that data still
+distinguishable from structure?
 
-    Assert.AreEqual(expectedResult, result);
-    Assert.IsTrue(stopwatch.Elapsed < TimeSpan.FromSeconds(2));
-}
-```
+## 7. Caller-validated APIs
 
-Add one per "we use the safe algorithm" claim; the property is
-invisible to refactors, the test is the lock.
+Review every new or altered use against [unsafe-apis.md](unsafe-apis.md). The
+compiler does not check these preconditions, so classification does not excuse
+them.
 
-## 5. Malformed structure / parser robustness
+## 8. Paths
 
-- Truncated input handled gracefully (no `IndexOutOfRangeException`
-  past the end)?
-- Unmatched opens (`[`, `{`, `(`, dangling `\\` / `%`) produce a
-  defined error, not an unrelated runtime exception?
+Containment applies only where the product promises that results stay under a
+root, or hostile input supplies part of a path. A trusted operator choosing their
+own path is not traversal.
 
-**Tests:** one per malformed shape asserting the exact error type;
-empty, single-character, and "exactly the sentinel" inputs (`""`,
-`"["`, `"\\"`).
+Where it applies:
 
-## 6. Sentinel / in-band markers colliding with input
+- `Path.Combine` discards the trusted prefix when a later argument is rooted;
+  use `Path.Join`.
+- `Path.IsPathRooted` is also true for Windows drive-relative and root-relative
+  paths; use `Path.IsPathFullyQualified` when independence from the current
+  directory matters.
+- Resolve relative paths with `Path.GetFullPath(path, knownFullyQualifiedBase)`,
+  then check containment. Deterministic resolution is not containment.
+- Decide and document whether symbolic links are followed.
 
-- Encoder uses in-band sentinel values (opcode chars, length prefix
-  bytes, control chars)? If user input contains those same values,
-  are they distinguishable from real structure (escaping, length
-  framing, reserved noncharacter code points)?
+For any input, check that a plausible path mistake cannot overwrite the source
+data or another file the user did not name.
 
-**Test:** input containing every sentinel value used as ordinary
-data; the member treats them as data.
+## 9. Argument validation
 
-## 7. `unsafe`, `Unsafe.*`, `MemoryMarshal.*`, and other caller-validated APIs
-
-Mandatory whenever a PR touches one of these. The compiler offloads
-safety to you; the review *is* the safety check. The per-API table
-(precondition, failure mode, required test shape) lives in
-[unsafe-apis.md](unsafe-apis.md).
-
-## 8. Path traversal / sandbox escape
-
-- API takes a root + relative input and returns paths - results
-  stay inside the root? Symlink behavior is the caller's documented
-  choice, not silently re-enabled?
-- Path construction uses `Path.Join`, never `Path.Combine` or string
-  concatenation? A rooted later argument makes `Path.Combine` discard the
-  trusted prefix.
-- Code uses `Path.IsPathFullyQualified` when it needs independence from current
-  directories? `Path.IsPathRooted` also returns true for Windows drive-relative
-  and root-relative paths.
-- A path that is not fully qualified is resolved with
-  `Path.GetFullPath(path, knownFullyQualifiedBase)`, not the one-argument
-  overload? Deterministic resolution is still followed by a containment check?
-
-**Tests:** inputs with `..` segments, fully qualified paths, Windows
-drive-relative and root-relative paths, alternate separators, and symlink-style
-names; current-directory changes cannot alter resolution; enumerator stays
-inside the configured root.
-
-## 9. Argument validation at the boundary
-
-- `ArgumentNullException.ThrowIfNull` on every reference-type
-  parameter the contract forbids `null` for.
-- `ArgumentOutOfRangeException.ThrowIfNegative` / `ThrowIfGreaterThan`
-  on numeric range checks.
-- Enum parameters: validated against the declared range, or
-  documented to accept any underlying value with explicit defaulting.
-
-**Test:** one per parameter for each forbidden violation mode. Don't
-trust the downstream BCL primitive to throw - the contract is
-yours.
+New public members should reject arguments their contract forbids, following the
+repository's conventions. This is ordinary API quality: raise it here only when
+the missing check leads to a consequence on the floor. Internal members rely on
+the boundary that validated the data, except for the preconditions in section 7.

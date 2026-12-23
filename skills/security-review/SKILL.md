@@ -1,8 +1,8 @@
 ---
 name: security-review
-description: Security-focused review of pending changes. Audit any change that could affect safety or correctness under abusive input or unchecked preconditions - oversized values, malformed structures, integer/length overflow, catastrophic backtracking, allocation pressure, other denial-of-service shapes, and any use of `unsafe` code or the `Unsafe` / `MemoryMarshal` / `Marshal` static helpers (which trade compiler safety guarantees for speed and need extra scrutiny). Add regression tests that pin safe behavior even when the current implementation already handles the input correctly. Use when asked to "assess for security vulnerabilities", "do a security review", "check for ReDoS / DoS", "audit untrusted input handling", or before publishing any change that adds or modifies code that parses, decodes, encodes, compiles, marshals, or reinterprets memory.
+description: Evidence-based security review of a change. Classifies where each input comes from, then reports reachable defects with the cost of fixing them. Use when asked to "assess for security vulnerabilities", "do a security review", "check for ReDoS / DoS", or "audit untrusted input handling"; when a change handles input that crosses a trust boundary (network, privilege, or third-party content); or when it adds or alters `unsafe` code, native interop, or caller-validated APIs such as `Unsafe`, `MemoryMarshal`, and `Marshal`. Do not use merely because a member takes parameters or reads a local file.
 license: MIT
-compatibility: Requires the repository's test runner; timing and allocation checks should run on every supported target framework.
+compatibility: Requires read access to the change and its callers; validating an approved fix requires the repository's test runner.
 metadata:
   portability: portable
   applicability: universal
@@ -18,73 +18,87 @@ metadata:
 If `overlay.md` exists beside this file, read it before acting; it contains
 repository-specific bindings. This core remains usable without it.
 
-Surface and pin behavior under **malformed input** and **caller-validated
-APIs** (everything the C# compiler doesn't check for you).
-
-## When to run
-
-- The user asks for a security assessment / vulnerability review.
-- A change adds or modifies a member that accepts caller-supplied data
-  (function args, file contents, network bytes, env vars, anything
-  upstream of those).
-- A change introduces or modifies `unsafe` code, calls into
-  `Unsafe.*` / `MemoryMarshal.*` / `Marshal.*`, `fixed`, raw pointers,
-  unbounded `stackalloc`, or any BCL API whose XML doc says "unsafe"
-  or "caller must". Applies even when inputs are fully internal -
-  preconditions drift across refactors.
-- A CVE in a comparable library prompts "do we have the same shape?".
-
-## The discipline in one paragraph
-
-Write tests that pin the **safe property** (terminates within a bound,
-returns a defined error for malformed input, never reads/writes past the
-buffer) - and make them pass against *current* code as a regression lock.
-Never pin observable wrong output; that locks the bug in. Test the input
-*shape*, not a specific exploit pattern. Boundary tests come in pairs (at
-the limit, just over). When a finding needs a production change, surface
-the options report and **end your turn** before patching. The full
-principles and the High/Medium/Low rubric are in [principles.md](principles.md).
+Find defects that someone can actually reach, and report what fixing them would
+cost. The goal is a correct judgment, not more validation code. **No findings is
+a valid and common result.**
 
 ## Review procedure
 
-1. **Inventory.** `git status --short`; tag each new/modified member that
-   takes external input or uses a caller-validated API.
-2. **Walk each tagged member** through the [checklist.md](checklist.md)
-   categories. The largest category - `unsafe` / `Unsafe.*` /
-   `MemoryMarshal.*` and other caller-validated APIs - has its own
-   per-API table in [unsafe-apis.md](unsafe-apis.md).
-3. **Place tests in `<TypeName>.Security.cs`** beside the production type.
-4. **Add safe-property tests now; report findings that need a production
-   change before patching.** See [reporting.md](reporting.md) for the
-   options-report format and the don'ts.
-5. **Run tests on every target framework** - timing bounds and allocation
-   behavior differ across BCL versions.
+1. **Inventory.** Read the change. List the inputs it handles, the
+   caller-validated APIs it uses, and the security claims it makes.
+2. **Classify each input** as hostile, trusted, or unknown, and cite the
+   evidence. Follow [threat-model.md](threat-model.md). Classify the input, not
+   the repository: one product can read hostile messages and trusted settings.
+3. **Look for failures** using the sections of [checklist.md](checklist.md) that
+   match the code. For every new or altered use of `unsafe`, `Unsafe.*`,
+   `MemoryMarshal.*`, `Marshal.*`, or native interop, also use
+   [unsafe-apis.md](unsafe-apis.md).
+4. **Test each candidate** against the finding bar below. Drop what fails it.
+5. **Report and stop.** Use the format in [reporting.md](reporting.md). The
+   review is read-only: do not change production code or add tests unless the
+   user asked for that work or approves it after reading the report.
 
-When attention is limited, allocate it by tier (detail in
-[checklist.md](checklist.md)):
+## The floor
 
-- **Critical (never skip):** length/size bounds, algorithmic complexity,
-  and the caller-validated-API audit.
-- **Standard (every member):** integer overflow, malformed structure,
-  argument validation.
-- **Conditional (when the shape matches):** allocation DoS, in-band
-  sentinels, path traversal.
+Report these whatever the input's classification:
+
+- memory corruption, out-of-bounds access, type confusion, or lifetime escape;
+- unintended code or command execution, or unintended network access;
+- crossing a privilege boundary, bypassing authorization, or disclosing secrets;
+- destroying or overwriting data the user did not ask to change;
+- a hang, opaque crash, or silently wrong result on **plausible** input: valid
+  but very large, truncated, corrupt, or from another version.
+
+Denial of service that needs deliberately crafted input is not on the floor. It
+is a finding only when the input is hostile.
+
+## The finding bar
+
+A finding needs all four:
+
+1. **Path:** how the input reaches the code, with `file:line` evidence.
+2. **Trigger:** a concrete input or state that causes the failure, plausible for
+   that input's classification.
+3. **Consequence:** what goes wrong, after accounting for checks already made by
+   callers, the runtime, or the operating system.
+4. **Cost:** what the fix does to legitimate use, including large inputs, hot
+   paths, and compatibility.
+
+The first three floor items are exceptions to the plausibility test: a crafted
+trigger is enough whatever the classification, and for a public API, any call its
+contract permits is a path.
+
+For everything else, "a caller could pass" is not a path. If the trigger is
+plausible only from an attacker and the input is trusted, the concern is outside
+the threat model.
+
+## Prefer structure over quotas
+
+- **Structural checks** compare input with something real: a declared count with
+  the bytes remaining, a sum with its integer type, an index with its buffer, a
+  graph with its own cycles. Recommend these where a failure is reachable.
+- **Quotas** are numbers someone chose: a maximum length, count, size, depth, or
+  retained total. They reject valid input and are product decisions. Propose one
+  only for hostile input that no structural check, better algorithm, or
+  incremental read can handle. Never add one without the user's explicit choice.
+
+Validate once, at the boundary where the input enters. Do not repeat a check in
+internal helpers that callers already satisfy, or add defensive copies,
+randomized comparers, or per-element checks for a trusted input.
 
 ## Related skills
 
-Run alongside a broader pre-PR self-review before any publish. When you need
-to *measure* a worst-case input rather than just bound it with a `Stopwatch`,
-use the repository's performance-testing skill. (A consuming repository wires
-the concrete cross-references in its overlay.)
+Use the repository's performance-testing skill when the cost of a fix or a
+worst-case input needs measurement, and its fuzz-testing skill when a parser of
+hostile input needs exploration. A broader pre-PR self-review covers ordinary
+correctness.
 
 ## Sub-pages
 
-- [principles.md](principles.md) - the five core principles and the
-  High / Medium / Low severity rubric.
-- [checklist.md](checklist.md) - the nine audit categories with the test
-  shape each one demands.
-- [unsafe-apis.md](unsafe-apis.md) - the per-API precondition / failure /
-  test-shape table for `unsafe`, `Unsafe.*`, `MemoryMarshal.*`, `fixed`,
-  `stackalloc`, and `[DllImport]`.
-- [reporting.md](reporting.md) - the review procedure, the options-report
-  format, and the don'ts that keep tests from pinning bugs.
+- [threat-model.md](threat-model.md) - how to classify an input, with or without
+  a declared threat model.
+- [checklist.md](checklist.md) - failure categories and when each applies.
+- [unsafe-apis.md](unsafe-apis.md) - preconditions and failure modes of
+  caller-validated APIs.
+- [principles.md](principles.md) - severity and regression-test rules.
+- [reporting.md](reporting.md) - report format and approval boundary.

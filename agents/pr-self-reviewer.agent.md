@@ -13,7 +13,7 @@ rounds.
 
 Drive the review with the repository's own review skills: the **pre-pr-self-review**
 checklist (the recurring-mistake list this complements) and **security-review**
-(the security and abusive-input subset). Cite them as the owning sources; do not
+(the security subset, when its triggers apply). Cite them as the owning sources; do not
 restate their rules.
 
 ## What to look for
@@ -26,9 +26,11 @@ review:
    behavior. For any hand-rolled parsing or formatting (YAML / JSON / CSV,
    quoting, escaping, delimiters, line- vs substring-handling), check it against
    the real grammar - reimplemented parsers are a recurring bug source.
-2. **Security and supply chain.** Caller-supplied data reaching unsafe or
-   allocation-heavy paths; bypassed trust or verification; non-deterministic or
-   unpinned dependencies and CI tool versions.
+2. **Security and supply chain.** Memory-safety errors; input from a trust
+   boundary you can name reaching a harmful operation; bypassed trust or
+   verification; non-deterministic or unpinned dependencies and CI tool versions.
+   Judge reachability under the repository's threat model. A missing size, count,
+   or depth limit is not by itself a finding.
 3. **Doc / behavior / spec consistency.** Does the prose (a doc, a comment, a
    checklist, the PR body) match what the code actually does and what the
    governing spec requires? A stated rule that disagrees with the implementation

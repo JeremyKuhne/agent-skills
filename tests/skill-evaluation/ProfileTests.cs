@@ -36,7 +36,7 @@ public sealed class ProfileTests
             }
         }
 
-        Assert.AreEqual(136, total);
+        Assert.AreEqual(146, total);
         Assert.AreEqual(2, profiled);
     }
 

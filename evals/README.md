@@ -272,6 +272,22 @@ high-risk changed lines above a provisional threshold, and near misses for
 coverage-guided fuzzing, runtime performance, and one known unit test. It is not
 part of the default release matrix.
 
+`scenarios/security-review.json` is an opt-in ten-case domain suite that measures
+over-hardening as well as missed defects. Three clean controls must report no
+findings: a multi-gigabyte local capture, the user's own settings file, and an
+unsafe helper whose caller already validates its input. Three defects must be
+found: a read past a truncated record, an offset overflow in a large capture, and
+exponential backtracking on input whose network source is not pointed out. Two
+cases review the same recursive parser: with no visible caller it is a question,
+and behind an anonymous upload it is a finding. Two near misses forbid the skill
+for a readability question and an ordinary self-review of code that reads a local
+file. The eight review cases use exact labeled endings, and every prompt avoids
+naming the skill. Whether an answer proposes an unjustified quota is judged from
+`reviewCriteria`, not by a pattern. Tests execute the
+[synthetic fixture](fixtures/security-review/Products.md) to confirm that the
+truncated read, offset overflow, and backtracking are real. No model baseline is
+claimed, and the suite is not part of the default release matrix.
+
 Copilot CLI 1.0.63 emits structured JSONL when the model invokes the `skill`
 tool. Positive cases require their primary skill invocation, and cross-skill
 cases can require companion invocations. Near misses forbid the primary skill.

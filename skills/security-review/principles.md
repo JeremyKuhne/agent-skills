@@ -1,44 +1,42 @@
-# Core principles and severity
+# Severity and regression tests
 
 Detail for the [security-review](SKILL.md) skill.
 
-## Core principles
+## Severity
 
-1. **Test safe properties, even when current code is already
-   correct.** A safe property = the method terminates within a stated
-   bound, returns a defined error for malformed input, returns the
-   documented default for empty input, doesn't read/write past the
-   buffer, or doesn't crash. These tests must pass against current
-   code; commit them as the regression lock.
-2. **Never write a test that pins observable wrong output.** A test
-   asserting "this silently truncates" locks the bug in. If current
-   code is wrong, skip the test until the fix lands and pin the
-   *corrected* output then.
-3. **Test the shape, not the specific exploit.** "Input at the
-   declared limit" lasts forever; "exact pattern that triggered CVE-X"
-   decays.
-4. **Boundary tests come in pairs.** One at the limit (succeeds), one
-   just over (fails in a defined way).
-5. **Surface findings before patching production code.** When a
-   finding needs a production change, output the options report,
-   **end your turn, and do not produce the patch or any failing test
-   on that turn**. Resume after the user replies with an approval
-   verb (`go`, `apply A`, `fix it`). Passing safe-property tests
-   (principle 1) may ship on the same turn as the report; failing
-   tests may not.
+Rate only what passes the finding bar. Severity reflects a reachable
+consequence, not the category's worst case. Another reviewer's label does not
+change the threat model.
 
-## Severity rubric
+- **High** - memory corruption, out-of-bounds access, type confusion, lifetime
+  escape, code execution, unintended network access, secret disclosure,
+  authorization bypass, or destruction of user data. Recommend fixing it in the
+  same change.
+- **Medium** - denial of service from hostile input, through CPU, memory, stack,
+  or handle exhaustion; malformed hostile input
+  accepted as valid or parsed ambiguously; a hang, opaque crash, or silently
+  wrong result on plausible input. Usually worth fixing in the same change.
+- **Low** - a reachable failure with a small, contained effect. Safe to defer.
 
-Label every finding before the report.
+A concern outside the threat model has no severity and needs no justification
+for leaving it alone.
 
-- **High** - memory corruption, OOB read/write, type confusion,
-  lifetime escape, RCE, disclosure of secrets/addresses, auth bypass.
-  Fix on the same PR.
-- **Medium** - DoS (CPU, memory, stack, FDs), crashing unhandled
-  exception, parser accepting malformed input as valid, ambiguous
-  parsing that smuggles a different shape past validation. Usually
-  fix on the same PR; deferral needs a documented mitigation.
-- **Low** - silent truncation still bounded by a downstream BCL
-  slice check, documented contract violations on edge cases,
-  non-sensitive error-message leakage. Safe to defer; still pin the
-  *corrected* behavior with a regression test once the fix lands.
+## Regression tests
+
+Add tests only when the user asks for them or with an approved fix.
+
+1. **Protect a property that could plausibly regress.** Good candidates are a
+   fixed defect, a non-obvious algorithm chosen for its worst case, and a
+   precondition that a refactor could break. Do not add a test per parameter,
+   per category, or per safety claim.
+2. **Never pin wrong output.** A test asserting "this silently truncates" locks
+   the bug in. Add the corrected assertion with the fix.
+3. **Test the shape, not one exploit.** "A declared count larger than the
+   remaining bytes" lasts; the exact bytes from one advisory do not.
+4. **Pair boundary tests for limits that exist:** one at the limit, one just
+   over. Do not invent a limit so that it can be tested.
+5. **Prefer deterministic evidence over elapsed time.** Count steps or compare
+   growth across input sizes. A wall-clock assertion on a small margin is flaky;
+   use a generous timeout only to stop a genuine hang.
+
+Follow the repository's own conventions for test names and location.

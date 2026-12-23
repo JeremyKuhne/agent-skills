@@ -31,14 +31,15 @@ instrument-and-run commands, prerequisites, and corpus mechanics live in
 [references/running.md](references/running.md).
 
 **Related skills:** a `security-review` of a parser, codec, or buffer primitive
-is what motivates most fuzz targets - when that review flags untrusted-input
-handling, add or extend a fuzz target instead of relying on a single
-hand-written case. A `pre-pr-self-review` should treat new public parser /
-codec / buffer surface as needing a fuzz target (or an explicit "not fuzzed"
-note). On Windows the prebuilt driver runs natively, so a Linux / WSL path is
-optional rather than required. A consuming repository wires the concrete
-harness- and regression-project names, the prerequisites script, and the target
-list in its overlay.
+motivates many fuzz targets - when that review finds that a parser handles
+hostile input or has intricate unsafe code, propose a fuzz target instead of
+relying on a single hand-written case. New public surface does not need one by
+default. A crash found by fuzzing is a defect to triage; a slow or large input is
+one only if it matters under the repository's threat model. On Windows the
+prebuilt driver runs natively, so a Linux / WSL path is optional rather than
+required. A consuming repository wires the concrete harness- and
+regression-project names, the prerequisites script, and the target list in its
+overlay.
 
 ## Installing prerequisites
 
