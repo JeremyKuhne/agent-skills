@@ -49,6 +49,22 @@ Report these whatever the input's classification:
 - a hang, opaque crash, or silently wrong result on **plausible** input: valid
   but very large, truncated, corrupt, or from another version.
 
+Valid does not mean plausible. A failure that needs far more data, or far deeper
+nesting, than that kind of data ordinarily has is plausible only if
+documentation or a caller shows that real data reaches it. Without that evidence:
+
+- hostile input: still a finding;
+- unknown input: a question, not a finding;
+- trusted input: leave it out.
+
+If you cannot tell how large or deep that kind of data ordinarily is, ask, unless
+the input is hostile.
+
+This limit covers only how much valid data there is. Truncated data, corrupt
+data, including a wrong declared length or count, and data from another version
+are ordinary. Memory safety, code execution, privilege, data loss, and the
+preconditions of caller-validated APIs never need evidence of size.
+
 Denial of service that needs deliberately crafted input is not on the floor. It
 is a finding only when the input is hostile.
 
@@ -66,7 +82,8 @@ A finding needs all four:
 
 The first three floor items are exceptions to the plausibility test: a crafted
 trigger is enough whatever the classification, and for a public API, any call its
-contract permits is a path.
+contract permits is a path. Data loss still needs a plausible trigger, but not
+evidence of size.
 
 For everything else, "a caller could pass" is not a path. If the trigger is
 plausible only from an attacker and the input is trusted, the concern is outside

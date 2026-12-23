@@ -58,6 +58,12 @@ input hostile: it is trusted if the evidence shows that, and otherwise unknown.
   question or a caller responsibility. Do not treat it as a defect or add a
   limit.
 
+  Example: a library method returns an `int` count of the words in a text. No
+  caller or documentation suggests billions of words, and ordinary text has far
+  fewer. "A long enough valid text overflows it" is true, but is not evidence
+  that real text is that long. The only effect is a wrong count, so report no
+  finding and ask how large the texts can be.
+
 State any classification you inferred in the report, so the user can correct it.
 When an answer would help later reviews, offer to record it in the repository's
 overlay; do not edit the overlay unasked.

@@ -57,9 +57,10 @@ Allocating in proportion to input the caller already holds is normal.
   overwrite avoids exponential retries. Prefer a better algorithm to a length
   cap.
 - Does recursion follow nesting in the input? Exhausting the stack terminates a
-  .NET process and cannot be caught. Nesting that plausible data can reach is a
-  finding for any classification; nesting that only crafted input reaches is a
-  finding for hostile input. Prefer an iterative algorithm to a depth limit.
+  .NET process and cannot be caught. Nesting that is plausible, as
+  [SKILL.md](SKILL.md) defines it, is a finding for any classification.
+  Otherwise it is a finding for hostile input, a question for unknown input, and
+  nothing for trusted input. Prefer an iterative algorithm to a depth limit.
 - Hash-collision attacks matter only when hostile keys meet a deterministic
   hash.
 
