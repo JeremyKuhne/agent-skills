@@ -83,7 +83,7 @@ and logging APIs before adding helpers.
 
 | Evidence or requirement | Next action |
 | --- | --- |
-| Elevated/service code trusts user-writable files or caller-selected paths | Trace the lower-privilege input; prefer service-owned state and validated requests. See [shared-files.md](shared-files.md). |
+| Elevated/service code trusts user-writable files, caller-selected paths, or caller environment | Trace the lower-privilege input; ignore caller `HOME`, `XDG_*`, and temp overrides, and prefer service-owned state. See [shared-files.md](shared-files.md). |
 | Other accounts can replace target entries/ancestors, or explicit hostile-account privacy is required | Move to private storage or trusted provisioning first. Use [permissions.md](permissions.md) for the hardened boundary. |
 | Secrets or sensitive personal data | Prefer a credential store for secrets; use private per-user storage and restrictive creation permissions for personal data. Require the hardened check when hostile-account exclusion is needed. |
 | Multiple writers must preserve each other's changes | Use an existing transaction/coordinator; atomic replacement alone loses updates. See [persisted-files.md](persisted-files.md). |
@@ -111,12 +111,16 @@ or choose synchronization primitives. Unknown is not proof of safety or a defect
 - Use application-controlled leaf names, or validate and authorize external
   input. `Path.Join` and `GetFullPath` do not establish containment; see
   [paths.md](paths.md). No key helper is mandatory for a fixed filename.
-- Reject an empty storage root before joining. Resolve relative paths against a
-  known fully qualified base; Windows rooted paths need not be fully qualified.
+- Validate storage roots before joining: reject empty, relative, or unsuitable
+  roots (such as a Unix `/` fallback). Resolve relative paths against a known
+  fully qualified base; Windows paths like `C:sub` and `\sub` are rooted without
+  being fully qualified.
 - Use `CreateNew` for create-if-absent, not `Exists` followed by create. An
   intentional overwrite needs an explicit policy instead.
-- Set sensitive creation permissions before writing, guard Unix APIs, dispose
-  owned streams, and keep incomplete output distinguishable from success.
+- Set restrictive permissions at creation before writing sensitive data. When
+  hardened protection is required, also verify the opened handle before use; see
+  [permissions.md](permissions.md). Guard platform-specific APIs, dispose owned
+  streams, and keep incomplete output distinguishable from success.
 - Load [platform-differences.md](platform-differences.md) for a relevant sharing,
   deletion, casing, link, or attribute issue; do not infer filesystem behavior
   solely from the OS.

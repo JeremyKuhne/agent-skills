@@ -26,6 +26,7 @@ host-read location) with `gh skill install`.
 | [pre-pr-self-review](./pre-pr-self-review/SKILL.md) | self-review before opening a PR, "review my code change / PR candidate", after a reviewer flags issues that should have been caught | Portable core with an optional overlay. Checklist of recurring multi-targeted-polyfill mistakes. |
 | [agent-files-review](./agent-files-review/SKILL.md) | review or validate changes to agent customization files (`AGENTS.md`, `*.instructions.md`, `*.prompt.md`, `*.agent.md`, `SKILL.md`), "fix the agent-files CI failure" | Portable core with an optional overlay. Sibling `frontmatter.md`; pairs with `manage-skills`. |
 | [performance-testing](./performance-testing/SKILL.md) | "how long does this take", "how much memory", "where is time spent", "make this faster", add / run BenchmarkDotNet benchmarks, evaluate allocations, profile a hot method | Portable core with an optional overlay. BenchmarkDotNet authoring, bounded optimization investigations, running, and drill-down; requires an existing perf project. |
+| [code-coverage](./code-coverage/SKILL.md) | "check code coverage", "increase coverage", "find untested code", "add coverage reporting", "set a coverage threshold", "fix a coverage drop" | Portable core with an optional overlay. Validates report scope, ranks uncovered risk, closes meaningful gaps, and sets realistic project and changed-code gates without treating a percentage as test quality. |
 | [framework-jit-optimization](./framework-jit-optimization/SKILL.md) | optimize a `net481` / .NET Framework hot path, specialize a generic for primitives, diagnose a Framework micro-benchmark regression; the `net10` vectorization / intrinsics counterpart too | Portable core with an optional overlay. Cross-TFM codegen fundamentals; use `performance-testing` for harness mechanics. |
 | [engineering-baseline](./engineering-baseline/SKILL.md) | "create a new repository" / "scaffold a CLI tool or library" with CI, packaging, and governance, or "ensure this repo follows modern engineering best practices" / "audit this repository" / "bring this repo up to standard" | Portable core with an optional overlay. Nine-domain assessment plus tested greenfield scaffolding; remote actions require confirmation. |
 | [github-actions-cost-optimization](./github-actions-cost-optimization/SKILL.md) | "reduce CI cost / spend / minutes", optimize GitHub Actions triggers, matrices, runners, caches, artifacts, or automatic versus scheduled/manual checks | Portable core with an optional overlay. Models actual and normalized Actions cost without weakening validation; application runtime performance remains `performance-testing`. |
@@ -63,6 +64,15 @@ targets, and `performance-testing` owns measurement when a remediation changes
 a hot path. Join `security-review` when the assumption crosses unsafe,
 deserialization, reflection, interop, or untrusted-input boundaries.
 
+`engineering-baseline` decides whether a repository has coverage collection and
+an appropriate changed-code gate as part of a broad repository audit or
+scaffold. `code-coverage` owns a coverage-specific request: validating and
+interpreting reports, finding meaningful gaps, adding coverage-driven tests,
+and selecting or repairing thresholds. A request to audit the whole repository
+starts with `engineering-baseline`; a request about the coverage system or
+number starts with `code-coverage`. For PowerShell, `powershell-engineering` owns
+collector ownership, coverage exceptions, and gate decisions.
+
 ## Portfolio contract
 
 <!-- portfolio-matrix:start -->
@@ -72,6 +82,7 @@ deserialization, reflection, interop, or untrusted-input boundaries.
 | [address-pr-feedback](./address-pr-feedback/SKILL.md) | `git-github` | `optional-overlay` | `remote-write` | `canary` | `technical-writing` | `create-pr`, `pre-pr-self-review`, `agent-files-review` |
 | [agent-files-review](./agent-files-review/SKILL.md) | `agent-customization` | `optional-overlay` | `local-write` | `canary` | - | `manage-skills`, `technical-writing` |
 | [code-comprehension](./code-comprehension/SKILL.md) | `universal` | `optional-overlay` | `advisory` | `canary` | - | `pre-pr-self-review` |
+| [code-coverage](./code-coverage/SKILL.md) | `universal` | `optional-overlay` | `local-write` | `experimental` | - | `engineering-baseline`, `pre-pr-self-review`, `security-review`, `fuzz-testing`, `github-actions-cost-optimization`, `powershell-engineering` |
 | [create-pr](./create-pr/SKILL.md) | `git-github` | `optional-overlay` | `remote-write` | `canary` | `technical-writing` | `pre-pr-self-review`, `address-pr-feedback` |
 | [csharp-nullability-remediation](./csharp-nullability-remediation/SKILL.md) | `dotnet` | `optional-overlay` | `local-write` | `experimental` | - | `dotnet-polyfills`, `performance-testing`, `pre-pr-self-review`, `roslyn-analyzers`, `security-review` |
 | [cswin32-com](./cswin32-com/SKILL.md) | `dotnet` | `optional-overlay` | `local-write` | `canary` | `cswin32-interop` | `security-review`, `il-copy-inspection` |
@@ -79,7 +90,7 @@ deserialization, reflection, interop, or untrusted-input boundaries.
 | [dotnet-file-creation](./dotnet-file-creation/SKILL.md) | `dotnet` | `optional-overlay` | `local-write` | `canary` | - | `windows-acls`, `security-review` |
 | [dotnet-pipes](./dotnet-pipes/SKILL.md) | `dotnet` | `optional-overlay` | `local-write` | `canary` | `technical-writing` | `security-review`, `performance-testing`, `cswin32-interop` |
 | [dotnet-polyfills](./dotnet-polyfills/SKILL.md) | `dotnet-framework` | `optional-overlay` | `local-write` | `canary` | - | `pre-pr-self-review`, `framework-jit-optimization` |
-| [engineering-baseline](./engineering-baseline/SKILL.md) | `dotnet` | `optional-overlay` | `remote-write` | `canary` | `technical-writing` | `manage-skills`, `security-review`, `create-pr`, `github-actions-cost-optimization` |
+| [engineering-baseline](./engineering-baseline/SKILL.md) | `dotnet` | `optional-overlay` | `remote-write` | `canary` | `technical-writing` | `manage-skills`, `security-review`, `create-pr`, `github-actions-cost-optimization`, `code-coverage` |
 | [framework-jit-optimization](./framework-jit-optimization/SKILL.md) | `dotnet-framework` | `optional-overlay` | `local-write` | `canary` | - | `performance-testing`, `scratch-buffer-strategy`, `pre-pr-self-review` |
 | [fuzz-testing](./fuzz-testing/SKILL.md) | `dotnet-project-gated` | `optional-overlay` | `local-write` | `canary` | - | `security-review`, `pre-pr-self-review` |
 | [github-actions-cost-optimization](./github-actions-cost-optimization/SKILL.md) | `git-github` | `optional-overlay` | `local-write` | `canary` | - | `engineering-baseline`, `security-review` |

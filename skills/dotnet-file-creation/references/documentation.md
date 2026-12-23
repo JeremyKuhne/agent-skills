@@ -13,9 +13,19 @@ implementation evidence, not a promise for every runtime or filesystem.
 
 - [SEI CERT FIO15-C: secure directories](https://cmu-sei.github.io/secure-coding-standards/sei-cert-c-coding-standard/recommendations/input-output-fio/fio15-c) - trusted owners, stable ancestors, and the loose binding between paths and objects
 - [Windows file security and access rights](https://learn.microsoft.com/windows/win32/fileio/file-security-and-access-rights) - file-inheritable ACLs, object-specific access checks, and traversal privilege
+- [Windows security descriptor control](https://learn.microsoft.com/windows/win32/secauthz/security-descriptor-control) - protected DACLs and null DACLs
+- [DACL for a new object](https://learn.microsoft.com/windows/win32/secauthz/dacl-for-a-new-object) - parent ACE merging and token-default fallback
+- [Windows filesystem comparison](https://learn.microsoft.com/windows/win32/fileio/filesystem-functionality-comparison) - persistent ACL support by filesystem
 - [Windows DeleteFile](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-deletefilew) - delete sharing, parent delete-child rights, and open-handle lifetime
 - [Apple chmod manual source](https://raw.githubusercontent.com/apple-oss-distributions/file_cmds/main/chmod/chmod.1) - macOS ACL entries, inheritance, and delete/delete-child rights are separate from ordinary mode bits
+- [Linux acl(5)](https://man7.org/linux/man-pages/man5/acl.5.html) - access ACL masks and default ACL inheritance
+- [Linux POSIX ACL creation](https://github.com/torvalds/linux/blob/v6.12/fs/posix_acl.c) - default ACL propagation to a new directory
+- [OpenZFS ACLs](https://openzfs.github.io/openzfs-docs/Basic%20Concepts/Datasets/ACLs.html) - distinct POSIX and NFSv4-style models and configurable inheritance
 - [Linux umask(2)](https://man7.org/linux/man-pages/man2/umask.2.html) - owner bits can be masked out; default ACLs change the creation calculation
+- [Linux open(2)](https://man7.org/linux/man-pages/man2/open.2.html) and [fcntl file status flags](https://man7.org/linux/man-pages/man2/F_GETFL.2const.html) - nonblocking opens and status-flag changes
+- [WSL file permissions](https://learn.microsoft.com/windows/wsl/file-permissions) - optional metadata and Windows-side permissions
+- [.NET advisory CVE-2026-96225](https://github.com/dotnet/announcements/issues/476) - Unix named-mutex/shared-memory path vulnerability and patched versions
+- [.NET shared-mutex hardening](https://github.com/dotnet/runtime/pull/135778) - user-scoped locations and path protections
 - [Linux rename(2)](https://man7.org/linux/man-pages/man2/rename.2.html) - atomic namespace replacement, open descriptors, and ambiguous NFS failure
 - [Linux fsync(2)](https://man7.org/linux/man-pages/man2/fsync.2.html) - file synchronization does not necessarily synchronize its directory entry
 - [SQLite atomic commit](https://www.sqlite.org/atomiccommit.html) - a real durability protocol, storage assumptions, and crash testing
@@ -23,10 +33,12 @@ implementation evidence, not a promise for every runtime or filesystem.
 
 ## Inspected .NET implementation
 
-These source links are pinned to the .NET 10.0.0 release. Recheck the deployed
+These source links are pinned to .NET 10 releases. Recheck the deployed
 runtime when an implementation detail controls the decision.
 
 - [Unix filesystem implementation](https://raw.githubusercontent.com/dotnet/runtime/v10.0.0/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs) - leaf-only explicit directory modes, existing-directory reuse, rename and cross-device copy fallback
+- [.NET 10.0.15 Unix filesystem implementation](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs) and [native PAL I/O](https://github.com/dotnet/runtime/blob/v10.0.15/src/native/libs/System.Native/pal_io.c) - no-overwrite move `lstat`-then-`rename` sequence, Linux `fchmod` copy mode, and macOS `fcopyfile(COPYFILE_ALL)` copy fallback
+- [.NET 10.0.15 Unix folder resolution](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/Environment.GetFolderPathCore.Unix.cs) - `R_OK` empty-string return and missing-home `/` base fallback
 - [Windows filesystem implementation](https://raw.githubusercontent.com/dotnet/runtime/v10.0.0/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Windows.cs) - delegation to Windows move and replace primitives
 - [Unix SafeFileHandle implementation](https://raw.githubusercontent.com/dotnet/runtime/v10.0.0/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs) - exclusive create, coarse best-effort sharing, and managed unlink for `DeleteOnClose`
 
@@ -63,6 +75,8 @@ runtime when an implementation detail controls the decision.
 - [Windows GetTempPath2](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-gettemppath2w) - SYSTEM's `SystemTemp` override, non-SYSTEM search order, retained links, and no access validation
 - [Path.GetTempFileName](https://learn.microsoft.com/dotnet/api/system.io.path.gettempfilename) - the Windows 65,535-name limit was removed in .NET 8
 - [Path.GetRandomFileName](https://learn.microsoft.com/dotnet/api/system.io.path.getrandomfilename)
+- [ProcessStartInfo.ArgumentList](https://learn.microsoft.com/dotnet/api/system.diagnostics.processstartinfo.argumentlist) - pass each path as one argument
+- [ProcessStartInfo.InheritedHandles](https://learn.microsoft.com/dotnet/api/system.diagnostics.processstartinfo.inheritedhandles?view=net-11.0) - .NET 11 supported handle types and process-start limitations
 
 ## Where state belongs
 
@@ -96,6 +110,8 @@ runtime when an implementation detail controls the decision.
 ## Moving, replacing, and durability
 
 - [File.Move](https://learn.microsoft.com/dotnet/api/system.io.file.move)
+- [Windows CopyFileW](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-copyfilew) - attribute copying and destination-symlink overwrite behavior
+- [Windows MoveFileExW](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-movefileexw) - same-volume rename versus cross-volume copy-and-delete and destination security-descriptor assignment
 - [File.Replace](https://learn.microsoft.com/dotnet/api/system.io.file.replace) - requires an existing destination, accepts an optional backup, and has platform-specific metadata semantics
 - [FileStream.Flush(Boolean)](https://learn.microsoft.com/dotnet/api/system.io.filestream.flush)
 - [FileStream.SafeFileHandle](https://learn.microsoft.com/dotnet/api/system.io.filestream.safefilehandle)

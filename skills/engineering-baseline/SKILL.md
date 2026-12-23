@@ -10,7 +10,7 @@ metadata:
   risk: remote-write
   maturity: canary
   requires: technical-writing
-  related: manage-skills, security-review, create-pr, github-actions-cost-optimization
+  related: manage-skills, security-review, create-pr, github-actions-cost-optimization, code-coverage
 ---
 
 # Engineering baseline
@@ -114,10 +114,12 @@ this boundary.
 Run a security review over any code the scaffold generates or the assessment
 adds, and use the repository's PR skills to publish the result. Hand detailed
 workflow usage, billing, and matrix analysis to the GitHub Actions cost
-optimization skill. The agent-enablement domain hands off to the skill-lifecycle
-skill and the fleet onboarding runbook for vendoring the skill tier and wiring
-the agent-file gates. A consuming repository wires these concrete
-cross-references in its overlay.
+optimization skill. Hand coverage collection, report-integrity checks, target
+selection, and gap closure to the code-coverage skill; this baseline scores
+whether an appropriate gate exists and can wire it in. The agent-enablement
+domain hands off to the skill-lifecycle skill and the fleet onboarding runbook
+for vendoring the skill tier and wiring the agent-file gates. A consuming
+repository wires these concrete cross-references in its overlay.
 
 ## Sub-pages
 

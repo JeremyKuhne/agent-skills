@@ -57,7 +57,7 @@ public static class TrustedFileWrites
     }
 
     /// <summary>
-    ///  Creates a uniquely named, readable and writable file that is deleted when its stream closes.
+    ///  Creates a uniquely named, readable and writable file that requests deletion when its stream closes.
     /// </summary>
     /// <param name="trustedDirectory">An existing, fully qualified directory trusted by the caller.</param>
     /// <returns>The exclusively opened scratch stream, which the caller must dispose.</returns>
@@ -154,7 +154,11 @@ public static class TrustedFileWrites
             try
             {
                 stream.Dispose();
-                File.Delete(path);
+                // DeleteOnClose already requests removal during disposal.
+                if ((fileOptions & FileOptions.DeleteOnClose) == 0)
+                {
+                    File.Delete(path);
+                }
             }
             catch (Exception cleanupError)
             {

@@ -129,15 +129,30 @@ tree without being symbolic links at all.
 
 `ResolveLinkTarget`, `GetAttributes`, and `Exists` followed by open are separate
 operations. An attacker able to replace a component can change it between the
-check and use. `CreateNew` protects the new leaf from an existing entry; it does
-not prevent redirection through ancestors. An open handle identifies the opened
-object, not whether that object was trustworthy to begin with.
+check and use. `CreateNew` refuses an existing resolved file (and any existing
+leaf on Unix, though Windows can still follow a dangling leaf symlink; see
+below), and never prevents redirection through ancestors. An open handle
+identifies the opened object, not whether that object was trustworthy to begin
+with.
 
 Use the [trusted-parent prerequisites](permissions.md) when hardened protection
 is required, not for every ordinary app path. If an attacker can replace or
 redirect a relevant component, prefer moving the operation to private storage
-or trusted provisioning. If the hostile path cannot be avoided, stop and require a platform-specific
-handle-relative/no-follow design with ownership and object-type checks. Merely
-rejecting a symlink once, or setting a no-follow flag for only the final leaf,
-is not a complete hostile-tree traversal protocol. This skill does not supply
-that stronger recipe.
+or trusted provisioning. If the hostile path cannot be avoided, stop and require
+a platform-specific handle-relative/no-follow design with ownership and
+object-type checks. Merely rejecting a symlink once, or setting a no-follow flag
+for only the final leaf, is not a complete hostile-tree traversal protocol. This
+skill does not supply that stronger recipe.
+
+On Unix, `FileMode.CreateNew` (`O_CREAT | O_EXCL`) rejects an existing leaf
+(including a dangling symlink or special file), though it still traverses
+ancestor links; on Windows, `.NET` `CreateFile` does not set
+`FILE_FLAG_OPEN_REPARSE_POINT`, so `FileMode.CreateNew` rejects an existing
+resolved target but can still follow a dangling leaf symlink and create its
+target. Non-exclusive opens (`Open`, `OpenOrCreate`, `Create`, `Truncate`) can
+follow a final symlink on all platforms, mutate an existing target before
+validation ([permissions.md](permissions.md)), or block indefinitely on a Unix
+FIFO (named-pipe special file) because .NET opens do not pass `O_NONBLOCK`.
+Native Unix code that opens an existing path with `O_NONBLOCK`, checks `fstat`
+(`S_ISREG`), and clears `O_NONBLOCK` via `fcntl` avoids the FIFO hang, but still
+does not make device nodes, untrusted ancestors, or later path operations safe.

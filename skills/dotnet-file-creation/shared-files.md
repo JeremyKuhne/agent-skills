@@ -111,7 +111,10 @@ hijacked, because its name is predictable and its location is writable by
 everyone.
 
 Named primitives are not automatically secure substitutes: identities,
-namespaces, access control, and supported operations differ by platform.
+namespaces, access control, and supported operations differ by platform. Keep
+the runtime patched as well: CVE-2026-96225 showed how Unix named-mutex and
+shared-memory backing files under `/tmp/.dotnet` were exposed to symlink and
+permission races; see [references/research.md](references/research.md).
 The complete cooperative lock protocol and its limits are in
 [persisted-files.md](persisted-files.md).
 
